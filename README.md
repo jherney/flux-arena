@@ -21,15 +21,32 @@ Click **FIGHT**. The mouse is captured; press Esc to pause.
 | Jump (hold to bunny-hop) | Space |
 | Dodge (on the ground) | Shift while moving |
 | Fire | Left mouse |
-| Weapons | 1 Needler, 2 Concussor, 3 Lance; wheel cycles; Q = last weapon |
+| Weapons | 1 Needler, 2 Concussor, 3 Lance, 4 Shredder, 5 Arc, 6 Bouncer; wheel cycles; Q = last weapon |
 | Scoreboard | Tab |
 | Pause | Esc |
 
 ## Rules
 
-- Free-for-all on the map Helix Yard. First to 20 frags wins; otherwise the leader when the 8-minute clock runs out.
-- Killing yourself costs one frag. You respawn after 2 s, far from enemies, with a short spawn shield.
+- Free-for-all against 3 bots on the map Helix Yard. First to 20 frags wins; otherwise the leader when the 8-minute clock runs out.
+- Killing yourself costs one frag. You respawn after 2 s, about 28 m from the nearest enemy where possible, with a short spawn shield.
 - Armor absorbs 66% of damage. The mega pickup on the central tower gives +100 health (up to 200), which then decays back to 100.
+
+## Map
+
+Helix Yard is 96 m across. The original yard (tower, two decks and their ramps) is the middle 64 m. Around it runs an outer ring: a back lane behind each deck, a 4 m terrace on each flank, two 6 m corner towers bridged to the decks, and two open corners with containers. The map is the same from both ends, with 8 jump pads.
+
+## Weapons
+
+| Key | Weapon | Use it for |
+|---|---|---|
+| 1 | Needler | Steady fire at any range; good against airborne targets. |
+| 2 | Concussor | Rockets: splash damage and rocket jumps. |
+| 3 | Lance | One precise long-range shot; extra damage to the head. |
+| 4 | Shredder | Ten pellets at once: strongest up close, weak at range. |
+| 5 | Arc | A continuous beam that reaches 16 m; rewards staying on target. |
+| 6 | Bouncer | Grenades that bounce off walls and floors, for corners and enemies below you. They explode on contact with an enemy or after 1.6 s. |
+
+You carry all six from the start. Each has its own ammo pickup on the map, in the weapon's colour.
 
 ## Movement tips
 
@@ -40,7 +57,7 @@ Click **FIGHT**. The mouse is captured; press Esc to pause.
 
 ## Settings
 
-The menu sets bot skill, bot count (3 to 7), mouse sensitivity and FOV. They are saved in localStorage.
+The menu sets bot skill, mouse sensitivity and FOV. They are saved in localStorage.
 
 ## Files
 
@@ -61,7 +78,7 @@ Keep all six next to each other.
 node --test
 ```
 
-The tests run the rules in Node, with no browser: armor, self-damage, spawn protection, the frag limit, rocket splash being blocked by walls, map reachability, and a seeded bot-only match.
+The tests run the rules in Node, with no browser: armor, self-damage, spawn protection, the frag limit, rocket splash being blocked by walls, map size, reachability of every pickup and spawn point, the 3-bot count and pace of fights, each new weapon, bots using every weapon, and a seeded bot-only match.
 
 ## Visual QA
 

@@ -65,12 +65,12 @@
   #hp{color:#5f8} #ar{color:#fd4} #hpbar{background:linear-gradient(90deg,#2c9,#7fa)} #arbar{background:linear-gradient(90deg,#c90,#fd4)}
   #vitals.low{border-left-color:#f34} #vitals.low #hp{color:#f45;animation:pulse .5s infinite alternate}
   @keyframes pulse{to{opacity:.45}}
-  #weapons{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:6px}
-  #weapons .slot{width:96px;padding:6px 10px 7px;background:rgba(8,6,20,.62);color:#a3adc4;font:700 11px system-ui;letter-spacing:.14em;text-transform:uppercase;
+  #weapons{position:absolute;right:20px;bottom:20px;display:flex;align-items:flex-end;gap:4px}
+  #weapons .slot{width:86px;padding:6px 7px 7px 9px;background:rgba(8,6,20,.62);color:#a3adc4;font:700 10px system-ui;letter-spacing:.02em;white-space:nowrap;text-transform:uppercase;
     clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);border-bottom:2px solid rgba(255,255,255,.12)}
-  #weapons .slot em{font-style:normal;opacity:.8;margin-right:6px}
+  #weapons .slot em{font-style:normal;opacity:.8;margin-right:4px}
   #weapons .slot b{display:block;font:800 15px system-ui;color:#c8d0e0;margin-top:2px}
-  #weapons .slot.on{width:150px;background:rgba(12,10,32,.88);color:var(--c);border-bottom-color:var(--c);box-shadow:inset 0 -14px 20px -14px var(--c)}
+  #weapons .slot.on{width:112px;background:rgba(12,10,32,.88);color:var(--c);border-bottom-color:var(--c);box-shadow:inset 0 -14px 20px -14px var(--c)}
   #weapons .slot.on b{font-size:34px;line-height:1;color:#fff;text-shadow:0 0 12px var(--c)}
   #weapons .slot.empty b{color:#f45}
   #dead{position:absolute;top:56%;left:50%;transform:translateX(-50%);min-width:300px;padding:14px 34px 16px;text-align:center;
@@ -100,24 +100,24 @@
   <div class="menu-grid">
     <div class="card">
       <h2>DEATHMATCH · HELIX YARD</h2>
-      <p>Free-for-all against bots. First to <b>20 frags</b> wins, or the most frags when the 8-minute clock runs out.</p>
+      <p>Free-for-all against 3 bots. First to <b>20 frags</b> wins, or the most frags when the 8-minute clock runs out.</p>
       <table>
         <tr><td>Mouse</td><td>Aim (click to capture the mouse)</td></tr>
         <tr><td>W A S D</td><td>Move</td></tr>
         <tr><td>Space</td><td>Jump. Hold it to bunny-hop and keep your speed</td></tr>
         <tr><td>Shift</td><td>Dodge in the direction you are moving</td></tr>
         <tr><td>Left click</td><td>Fire</td></tr>
-        <tr><td>1 2 3 / wheel / Q</td><td>Needler · Concussor · Lance / cycle / last weapon</td></tr>
+        <tr><td>1–6 / wheel / Q</td><td>Pick a weapon / cycle / last weapon</td></tr>
         <tr><td>Tab</td><td>Scoreboard</td></tr>
         <tr><td>Esc</td><td>Pause</td></tr>
       </table>
       <p class="tips" style="margin:14px 0 0">Strafe while turning in the air to gain speed. Fire the Concussor at your feet to rocket-jump. Lance headshots deal 1.4x damage. Glowing pads launch you to the upper decks.</p>
+      <p class="tips" style="margin:8px 0 0"><b>Needler</b> any range · <b>Concussor</b> rockets · <b>Lance</b> long shots · <b>Shredder</b> point-blank burst · <b>Arc</b> steady beam, 16 m reach · <b>Bouncer</b> grenades that bounce, then blow after 1.6 s</p>
     </div>
     <div class="card">
       <h2>MATCH SETUP</h2>
       <div class="settings">
         <label for="diff">Bot skill</label><select id="diff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select>
-        <label for="nbots">Bots</label><select id="nbots"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select>
         <label for="sens">Mouse sensitivity</label><input id="sens" data-setting="sens" type="range" min="0.3" max="3" step="0.05"><output data-for="sens"></output>
         <label for="fov">Field of view</label><input id="fov" data-setting="fov" type="range" min="80" max="120" step="1"><output data-for="fov"></output>
       </div>
@@ -157,7 +157,7 @@ if (typeof THREE === "undefined" || typeof createMatch === "undefined" || typeof
 }
 // The simulation (sim.js) owns the rules; this page draws, plays sound, shows the HUD and reads input.
 const TEST = new URLSearchParams(location.search).has("test");
-const SETTINGS = Object.assign({ sens: 1, fov: 100, diff: 1, bots: 5 }, JSON.parse(localStorage.getItem("fluxArenaSettings") || "{}"));
+const SETTINGS = Object.assign({ sens: 1, fov: 100, diff: 1 }, JSON.parse(localStorage.getItem("fluxArenaSettings") || "{}"));
 const saveSettings = () => localStorage.setItem("fluxArenaSettings", JSON.stringify(SETTINGS));
 const rand = (a, b) => a + Math.random() * (b - a);
 const ARENA = createArena(helixYard());
@@ -176,9 +176,9 @@ const applyRes = () => renderer.setPixelRatio(Math.min(devicePixelRatio, 1) * re
 applyRes();
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(80, 1, 0.05, 200);
+const camera = new THREE.PerspectiveCamera(80, 1, 0.05, 260);
 camera.rotation.order = "YXZ"; scene.add(camera);
-VFX = VFXLibrary.create({ renderer, scene, camera, gravity: CFG.gravity, ray: ARENA.ray });
+VFX = VFXLibrary.create({ renderer, scene, camera, gravity: CFG.gravity, ray: ARENA.ray, weapons: WEAPONS });
 if (matchMedia("(prefers-reduced-motion: reduce)").matches) VFX.setReducedMotion(true);
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
@@ -225,6 +225,10 @@ function sfx(kind, pos) {
     case "needle": tone("square", 1100, 600, 0.05, 0.05 * v); break;
     case "rocket": noise(0.25, 0.25 * v, 900); tone("sawtooth", 220, 90, 0.2, 0.06 * v); break;
     case "lance": tone("sawtooth", 1800, 160, 0.35, 0.12 * v); noise(0.15, 0.1 * v, 4000); break;
+    case "shredder": noise(0.22, 0.4 * v, 2200); tone("square", 170, 60, 0.16, 0.1 * v); break;
+    case "arc": tone("sawtooth", rand(700, 1000), 420, 0.06, 0.035 * v); break;
+    case "lob": tone("sine", 320, 110, 0.18, 0.2 * v); noise(0.1, 0.12 * v, 1200); break;
+    case "bounce": tone("triangle", 520, 300, 0.07, 0.12 * v); break;
     case "boom": noise(0.6, 0.6 * v, 500); tone("sine", 90, 40, 0.5, 0.3 * v); break;
     case "hit": tone("sine", 1500, 1300, 0.05, 0.12); break;
     case "jump": tone("sine", 260, 420, 0.09, 0.06 * v); break;
@@ -241,6 +245,7 @@ let match = null, player = null, state = "menu", paused = false;
 let hurtFlash = 0, dmgAngle = 0, dmgT = 0, hitT = 0, hitKill = false, recoil = 0, killer = null, killerHex = "#fff", msgT = 0;
 const botMeshes = new Map();
 let playerWasDead = false;
+const SHOT_SOUND = ["needle", "rocket", "lance", "shredder", "arc", "lob"];   // by weapon
 const hex = f => "#" + (f.color || 0xffffff).toString(16).padStart(6, "0");
 function onMatchEvent(type, e) {
   switch (type) {
@@ -250,10 +255,10 @@ function onMatchEvent(type, e) {
       const f = e.shooter, w = WEAPONS[e.weapon];
       if (f === player) recoil = 1;
       VFX.shotFx(e);
-      if (e.rocket) { sfx("rocket", f.p); break; }
-      sfx(e.weapon === 2 ? "lance" : "needle", f.p);
+      sfx(SHOT_SOUND[e.weapon], f.p);
       break;
     }
+    case "bounce": VFX.bounceFx(e.rocket); sfx("bounce", e.rocket.p); break;
     case "damage": {
       VFX.damageFx(e);
       const t = e.target;
@@ -273,7 +278,7 @@ function onMatchEvent(type, e) {
       if (t === player) { killer = a ? a.name : null; killerHex = a ? hex(a) : "#fff"; }
       break;
     }
-    case "explode": VFX.explosion(e.p, e.weapon.splash); sfx("boom", e.p); break;
+    case "explode": VFX.explosion(e.p, e.weapon); sfx("boom", e.p); break;
     case "pickup": VFX.pickupFx(e.fighter, e.pickup); if (e.fighter === player) { sfx("pickup"); if (e.pickup.kind === "mega") message("OVERCHARGE!", 1.2); } break;
     case "end": showResults(e.ranked); break;
   }
@@ -285,7 +290,7 @@ function clearMatchMeshes() {
 }
 function startMatch() {
   clearMatchMeshes();
-  const bots = BOT_ROSTER.slice(0, SETTINGS.bots).map(([name, color]) =>
+  const bots = BOT_ROSTER.slice(0, CFG.bots).map(([name, color]) =>
     ({ name, color, skill: clamp(SKILL[SETTINGS.diff] + rand(-0.08, 0.08), 0.1, 0.95) }));
   playerWasDead = false;
   match = createMatch({ arena: ARENA, player: { name: "You", color: 0x66ccff, bot: AUTOPLAY ? { skill: 0.85 } : null }, bots, emit: onMatchEvent });
@@ -356,9 +361,8 @@ addEventListener("keydown", e => {
   if (state !== "play" || paused) return;
   if (["Space", "ShiftLeft", "ShiftRight"].includes(e.code)) e.preventDefault();
   if (!e.repeat && (e.code === "ShiftLeft" || e.code === "ShiftRight")) player.in.dodge = true;
-  if (e.code === "Digit1") match.selectWeapon(player, 0);
-  if (e.code === "Digit2") match.selectWeapon(player, 1);
-  if (e.code === "Digit3") match.selectWeapon(player, 2);
+  const slot = /^Digit(\d)$/.exec(e.code)?.[1] - 1;
+  if (WEAPONS[slot]) match.selectWeapon(player, slot);
   if (e.code === "KeyQ") match.selectWeapon(player, player.lastWeapon);
   if (e.code === "Escape") pauseGame();
   keys[e.code] = true;
@@ -369,7 +373,8 @@ addEventListener("mouseup", e => { if (e.button === 0) mouseDown = false; });
 addEventListener("wheel", e => {
   if (state !== "play" || !player.alive) return;
   const dir = e.deltaY > 0 ? 1 : -1;
-  for (let k = 1; k <= 3; k++) { const i = (player.weapon + dir * k + 3) % 3; if (player.ammo[i] > 0) { match.selectWeapon(player, i); break; } }
+  const n = WEAPONS.length;
+  for (let k = 1; k < n; k++) { const i = (player.weapon + dir * k + n) % n; if (player.ammo[i] > 0) { match.selectWeapon(player, i); break; } }
 }, { passive: true });
 addEventListener("mousemove", e => {
   if (state !== "play" || paused || document.pointerLockElement !== canvas || !player.alive) return;
@@ -388,7 +393,7 @@ function resumeGame() { paused = false; $("pause").classList.add("hidden"); lock
 ArenaRuntime.onFocusLost(() => { releaseInputs(); if (state === "play") pauseGame(); });
 
 // Menu wiring.
-$("diff").value = SETTINGS.diff; $("nbots").value = SETTINGS.bots;
+$("diff").value = SETTINGS.diff;
 // Sensitivity and FOV appear in both the menu and the pause card; every copy stays in step.
 const showSetting = k => {
   document.querySelectorAll(`[data-setting="${k}"]`).forEach(i => { i.value = SETTINGS[k]; });
@@ -399,7 +404,6 @@ document.querySelectorAll("[data-setting]").forEach(i => i.addEventListener("inp
 }));
 showSetting("sens"); showSetting("fov");
 $("diff").onchange = e => { SETTINGS.diff = +e.target.value; saveSettings(); };
-$("nbots").onchange = e => { SETTINGS.bots = +e.target.value; saveSettings(); };
 $("startBtn").onclick = () => { audio()?.resume(); startMatch(); };   // browsers only start sound on a click
 $("againBtn").onclick = startMatch;
 $("resumeBtn").onclick = resumeGame;

@@ -12,56 +12,85 @@ const CFG = {
   gravity: 24, jumpV: 8.2, groundSpeed: 9.5, groundAccel: 12, friction: 7,
   airAccel: 8, airCap: 1.3, dodgeSpeed: 13, dodgeUp: 4.5, dodgeCool: 0.7,
   stepUp: 0.55, half: 0.4, height: 1.8, eye: 1.6,
+  // Computer opponents per match; how often a roaming bot heads for an enemy; how far from enemies you respawn.
+  bots: 3, hunt: 0.6, spawnDist: 28,
   fragLimit: 20, timeLimit: 480, respawn: 2, spawnProtect: 1.2,
 };
+// A weapon is hitscan (optionally with pellets, or a range it cannot reach past) or launches a projectile
+// (a straight rocket, or with `bounce` a grenade that arcs, bounces and goes off when its fuse runs out).
 const WEAPONS = [
   { name: "Needler",   rate: 0.085, dmg: 8,   spread: 0.018, hitscan: true, ammo: 120, max: 250, pickup: 60, color: 0x33ccff, css: "#3cf" },
   { name: "Concussor", rate: 0.85,  dmg: 100, splash: 3.8, splashDmg: 85, speed: 30, knock: 13, ammo: 12, max: 30, pickup: 8, color: 0xff7a1a, css: "#f82" },
-  { name: "Lance",     rate: 1.25,  dmg: 80,  spread: 0, hitscan: true, ammo: 6, max: 20, pickup: 5, color: 0xc050ff, css: "#c5f" },
+  { name: "Lance",     rate: 1.25,  dmg: 80,  spread: 0, hitscan: true, head: 1.4, ammo: 6, max: 20, pickup: 5, color: 0xc050ff, css: "#c5f" },
+  { name: "Shredder",  rate: 0.95,  dmg: 9,   pellets: 10, spread: 0.075, hitscan: true, ammo: 8, max: 30, pickup: 8, color: 0xff4058, css: "#f56" },
+  { name: "Arc",       rate: 0.06,  dmg: 7,   spread: 0, range: 16, hitscan: true, ammo: 60, max: 180, pickup: 50, color: 0xffe640, css: "#fe4" },
+  { name: "Bouncer",   rate: 0.8,   dmg: 90,  splash: 4.4, splashDmg: 80, speed: 21, knock: 11, gravity: 16, bounce: 0.55, fuse: 1.6,
+    ammo: 5, max: 20, pickup: 5, color: 0x9dff3c, css: "#9f4" },
 ];
+const [NEEDLER, CONCUSSOR, LANCE, SHREDDER, ARC, BOUNCER] = WEAPONS.keys();
 const SKILL = [0.3, 0.6, 0.88];
 const BOT_ROSTER = [["Vex", 0xff4466], ["Kestrel", 0x44ff88], ["Bramble", 0xffcc33], ["Nyx", 0xaa66ff],
   ["Torque", 0x33ddff], ["Sable", 0xff8844], ["Quill", 0x88aaff]];
-const RESPAWN_TIME = { mega: 35, armor: 25, health: 15, ammo0: 12, ammo1: 15, ammo2: 18 };
+const RESPAWN_TIME = { mega: 35, armor: 25, health: 15, ammo0: 12, ammo1: 15, ammo2: 18, ammo3: 15, ammo4: 15, ammo5: 18 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const eyeOf = f => [f.p[0], f.p[1] + CFG.eye, f.p[2]];
 function dirFrom(yaw, pitch) { const c = Math.cos(pitch); return [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]; }
 
 // ================= Map definition: "Helix Yard" (axis-aligned boxes, y up) =================
+// The yard (the inner 64 m) holds the tower and two decks. An outer ring surrounds it: back lanes behind the decks,
+// a terrace on each flank, and four corners. The whole map is symmetric under a half turn.
 function helixYard() {
-  const boxes = [];
-  const box = (x0, y0, z0, x1, y1, z1, kind) =>
-    boxes.push({ min: [Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)], max: [Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)], kind });
-  // Stairs along x from x0 going in direction dir, 0.5 m rises, descending from `top`.
-  const stairsX = (x0, dir, z0, z1, top) => {
+  const boxes = [], H = 48;
+  const box = (x0, y0, z0, x1, y1, z1, kind, front) =>
+    boxes.push({ min: [Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)], max: [Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)], kind, front });
+  const both = (x0, y0, z0, x1, y1, z1, kind) => { box(x0, y0, z0, x1, y1, z1, kind); box(-x0, y0, -z0, -x1, y1, -z1, kind); };
+  // Stairs from `at` going in direction dir along the axis, spanning c0..c1 across it: 0.5 m rises, descending from `top`.
+  const stairs = (axis, at, dir, c0, c1, top) => {
     const n = Math.round(top / 0.5) - 1;
-    for (let i = 0; i < n; i++) { const a = x0 + dir * 0.5 * i; box(a, 0, z0, a + dir * 0.5, top - 0.5 * (i + 1), z1, "step"); }
+    for (let i = 0; i < n; i++) {
+      const a = at + dir * 0.5 * i, b = a + dir * 0.5, y = top - 0.5 * (i + 1);
+      if (axis === "x") box(a, 0, c0, b, y, c1, "step", { axis: 0, dir }); else box(c0, 0, a, c1, y, b, "step", { axis: 2, dir });
+    }
   };
-  box(-32, -1, -32, 32, 0, 32, "floor");
-  box(-33, 0, -33, 33, 14, -32, "wall"); box(-33, 0, 32, 33, 14, 33, "wall");
-  box(-33, 0, -32, -32, 14, 32, "wall"); box(32, 0, -32, 33, 14, 32, "wall");
-  box(-5, 0, -5, 5, 4, 5, "plat"); stairsX(5, 1, -2, 2, 4); stairsX(-5, -1, -2, 2, 4);          // central tower
-  box(-24, 0, -32, 24, 6, -26, "plat"); stairsX(24, 1, -32, -28, 6);                             // north deck
-  box(-24, 0, 26, 24, 6, 32, "plat"); stairsX(-24, -1, 28, 32, 6);                               // south deck
-  box(-16, 0, -10, -13, 3, -7, "cover"); box(13, 0, 7, 16, 3, 10, "cover");
-  box(-16, 0, 7, -13, 3, 10, "cover"); box(13, 0, -10, 16, 3, -7, "cover");
-  box(-22, 0, -2, -20, 1.2, 2, "cover"); box(20, 0, -2, 22, 1.2, 2, "cover");                    // hop-over walls
-  box(-28, 0, -12, -26, 14, -10, "wall"); box(26, 0, 10, 28, 14, 12, "wall");                    // pillars
+  const bothStairs = (axis, at, dir, c0, c1, top) => { stairs(axis, at, dir, c0, c1, top); stairs(axis, -at, -dir, -c1, -c0, top); };
+  box(-H, -1, -H, H, 0, H, "floor");
+  both(-H - 1, 0, -H - 1, H + 1, 14, -H, "wall"); both(-H - 1, 0, -H, -H, 14, H, "wall");
+  // The yard.
+  box(-5, 0, -5, 5, 4, 5, "plat"); bothStairs("x", 5, 1, -2, 2, 4);                              // central tower
+  both(-24, 0, -32, 24, 6, -26, "plat"); bothStairs("x", 24, 1, -32, -28, 6);                    // north and south decks
+  both(-16, 0, -10, -13, 3, -7, "cover"); both(-16, 0, 7, -13, 3, 10, "cover");
+  both(-22, 0, -2, -20, 1.2, 2, "cover");                                                        // hop-over walls
+  both(-28, 0, -12, -26, 14, -10, "wall");                                                       // pillars
+  // The outer ring.
+  both(-44, 0, -38, -36, 6, -28, "plat"); both(-36, 5.5, -31, -24, 6, -28, "plat");              // corner towers, bridged to the decks
+  bothStairs("z", -28, 1, -42, -38, 6);
+  both(-48, 0, -10, -41, 4, 10, "plat");                                                         // flank terraces
+  bothStairs("z", 10, 1, -46, -42, 4); bothStairs("z", -10, -1, -46, -42, 4);
+  both(34, 0, -40, 37, 3, -34, "cover"); both(40, 0, -30, 46, 3, -27, "cover"); both(41, 0, -41, 43, 1.2, -36, "cover");   // open corners
+  both(-20, 0, -42, -18, 14, -40, "wall"); both(16, 0, -41, 18, 14, -39, "wall");                // back lanes
+  both(-9, 0, -40, -3, 3, -37, "cover"); both(4, 0, -45, 8, 1.2, -43, "cover");
+  both(-36, 0, 16, -34, 3, 22, "cover"); both(-36, 0, -5, -34, 1.2, 1, "cover");                 // between yard and flanks
   return {
-    name: "Helix Yard", size: 64, boxes,
+    name: "Helix Yard", size: 2 * H, boxes,
     pads: [
       { x: 0, z: -17, tx: 0, ty: 6, tz: -29, apex: 9 }, { x: 0, z: 17, tx: 0, ty: 6, tz: 29, apex: 9 },
       { x: -14, z: 0, tx: -2.5, ty: 4, tz: 0, apex: 7 }, { x: 14, z: 0, tx: 2.5, ty: 4, tz: 0, apex: 7 },
+      { x: -12, z: -44, tx: -12, ty: 6, tz: -29, apex: 9 }, { x: 12, z: 44, tx: 12, ty: 6, tz: 29, apex: 9 },          // back lane to deck
+      { x: 32, z: -14, tx: 44, ty: 4, tz: -5, apex: 7 }, { x: -32, z: 14, tx: -44, ty: 4, tz: 5, apex: 7 },            // yard edge to terrace
     ],
     pickups: [
       ["mega", 0, 4, 0], ["armor", 0, 6, -29], ["armor", 0, 6, 29],
       ["health", -25, 0, -15], ["health", 25, 0, 15], ["health", -25, 0, 15], ["health", 25, 0, -15],
       ["ammo1", -10, 0, -20], ["ammo1", 10, 0, 20], ["ammo2", -29, 0, 0], ["ammo2", 29, 0, 0],
-      ["ammo0", -10, 0, 20], ["ammo0", 10, 0, -20], ["ammo2", 18, 6, -29],
+      ["ammo0", -10, 0, 20], ["ammo0", 10, 0, -20], ["ammo2", 18, 6, -29], ["ammo2", -18, 6, 29],
+      ["ammo5", -40, 6, -34], ["ammo5", 40, 6, 34], ["ammo3", -45, 4, 0], ["ammo3", 45, 4, 0],
+      ["ammo4", 39, 0, -37], ["ammo4", -39, 0, 37], ["ammo3", 0, 0, -10], ["ammo3", 0, 0, 10],
+      ["health", 0, 0, -44], ["health", 0, 0, 44], ["armor", 45, 0, -45], ["armor", -45, 0, 45],
     ],
     spawns: [[-28, 0, -18], [28, 0, 18], [-28, 0, 18], [28, 0, -18], [-10, 6, -29], [10, 6, 29],
-      [-18, 0, 4], [18, 0, -4], [0, 0, -22], [0, 0, 22], [-29, 0, -29], [29, 0, 29]],
+      [-18, 0, 4], [18, 0, -4], [0, 0, -22], [0, 0, 22], [-29, 0, -29], [29, 0, 29],
+      [-46, 0, -20], [46, 0, 20], [26, 0, -44], [-26, 0, 44], [38, 0, -24], [-38, 0, 24], [-26, 0, -38], [26, 0, 38]],
   };
 }
 
@@ -159,13 +188,13 @@ function createArena(def) {
   // The jump pad a grounded fighter at p stands on, if any.
   const padAt = p => pads.find(pd => Math.hypot(p[0] - pd.x, p[2] - pd.z) < 1.1 && p[1] < 0.3) || null;
 
-  return { name: def.name, boxes, pads, spawns: def.spawns, pickupDefs: def.pickups, nodes,
+  return { name: def.name, size, boxes, pads, spawns: def.spawns, pickupDefs: def.pickups, nodes,
     overlap, moveAxis, ray, canSee, nearestNode, findPath, padAt };
 }
 
 // ================= Match =================
 // opts: { arena, player: {name, color} | null, bots: [{name, color, skill}], random?, emit? }
-// Events: jump, pad, shot, damage, frag, explode, pickup, end.
+// Events: jump, pad, shot, bounce, damage, frag, explode, pickup, end.
 function createMatch(opts) {
   const arena = opts.arena, emit = opts.emit || (() => {}), random = opts.random || Math.random;
   const rand = (a, b) => a + random() * (b - a);
@@ -177,14 +206,14 @@ function createMatch(opts) {
       name, color, p: [0, 0, 0], v: [0, 0, 0], yaw: 0, pitch: 0, hp: 0, armor: 0, alive: false, respawnT: 0.3,
       frags: 0, deaths: 0, ammo: [], weapon: 0, lastWeapon: 1, cool: 0, ground: false, canStep: false, dodgeT: 0, protect: 0,
       in: { f: 0, s: 0, jump: false, dodge: false, fire: false },
-      bot: bot ? { skill: bot.skill, think: 0, target: null, seen: 0, strafe: 1, strafeT: 0, path: null, pi: 0,
+      bot: bot ? { skill: bot.skill, think: 0, target: null, seen: 0, strafe: 1, strafeT: 0, lob: false, path: null, pi: 0,
         stuck: 0, lastD: 1e9, errY: 0, errP: 0, attacker: null } : null,
     };
   }
   function spawn(f) {
     const enemies = M.fighters.filter(o => o.alive && o !== f);
     const scored = arena.spawns.map(s => ({ s, d: enemies.length ? Math.min(...enemies.map(e => Math.hypot(e.p[0] - s[0], e.p[2] - s[2]))) : rand(0, 50) }))
-      .sort((a, b) => b.d - a.d);
+      .sort((a, b) => Math.abs(a.d - CFG.spawnDist) - Math.abs(b.d - CFG.spawnDist));
     const s = scored[Math.floor(random() * 3)].s;
     f.p = [s[0], s[1], s[2]]; f.v = [0, 0, 0];
     f.yaw = Math.atan2(s[0], s[2]); f.pitch = 0;               // face the arena centre
@@ -240,37 +269,54 @@ function createMatch(opts) {
     const rx = Math.cos(f.yaw), rz = -Math.sin(f.yaw);
     const muzzle = [o[0] + rx * 0.25 + d[0] * 0.6, o[1] - 0.2 + d[1] * 0.6, o[2] + rz * 0.25 + d[2] * 0.6];
     if (w.hitscan) {
-      if (w.spread) { for (let i = 0; i < 3; i++) d[i] += rand(-w.spread, w.spread); const l = Math.hypot(...d); for (let i = 0; i < 3; i++) d[i] /= l; }
-      const tw = arena.ray(o, d, 250), h = rayFighters(o, d, tw, f);
-      const end = [o[0] + d[0] * h.t, o[1] + d[1] * h.t, o[2] + d[2] * h.t];
-      emit("shot", { shooter: f, weapon: f.weapon, muzzle, end, hit: h.f });
-      if (h.f) damage(h.f, w.dmg * (h.head && f.weapon === 2 ? 1.4 : 1), f, w.name, o);
+      const ends = [], hurt = new Map(), reach = w.range || 250;    // hurt: total damage per target, dealt as one hit
+      for (let k = 0; k < (w.pellets || 1); k++) {
+        const q = d.map(c => w.spread ? c + rand(-w.spread, w.spread) : c), l = Math.hypot(...q);
+        for (let i = 0; i < 3; i++) q[i] /= l;
+        const tw = arena.ray(o, q, reach), h = rayFighters(o, q, tw, f);
+        ends.push({ p: [o[0] + q[0] * h.t, o[1] + q[1] * h.t, o[2] + q[2] * h.t], hit: h.f, miss: h.t >= reach });
+        if (h.f) hurt.set(h.f, (hurt.get(h.f) || 0) + w.dmg * (h.head && w.head || 1));
+      }
+      emit("shot", { shooter: f, weapon: f.weapon, muzzle, ends });
+      for (const [t, amount] of hurt) damage(t, amount, f, w.name, o);
     } else {
-      const r = { p: [o[0] + d[0] * 0.5, o[1] + d[1] * 0.5 - 0.1, o[2] + d[2] * 0.5], v: d.map(c => c * w.speed), owner: f, life: 0 };
+      const r = { p: [o[0] + d[0] * 0.5, o[1] + d[1] * 0.5 - 0.1, o[2] + d[2] * 0.5], v: d.map(c => c * w.speed), owner: f, weapon: f.weapon, life: 0 };
       M.rockets.push(r);
       emit("shot", { shooter: f, weapon: f.weapon, muzzle, rocket: r });
     }
   }
   function autoSwitch(f) {
-    for (const i of [2, 1, 0]) if (f.ammo[i] > 0 && i !== f.weapon) { selectWeapon(f, i); return; }
+    for (const i of [LANCE, CONCUSSOR, SHREDDER, ARC, BOUNCER, NEEDLER]) if (f.ammo[i] > 0 && i !== f.weapon) { selectWeapon(f, i); return; }
   }
   function selectWeapon(f, i) {
     if (i === f.weapon || f.ammo[i] <= 0) return;
     f.lastWeapon = f.weapon; f.weapon = i; f.cool = Math.max(f.cool, 0.2);
   }
   function updateRockets(dt) {
-    const w = WEAPONS[1];
     for (let i = M.rockets.length - 1; i >= 0; i--) {
-      const r = M.rockets[i]; r.life += dt;
-      const sp = Math.hypot(...r.v), d = r.v.map(c => c / sp), step = sp * dt;
-      const tw = arena.ray(r.p, d, step), h = rayFighters(r.p, d, tw, r.life < 0.08 ? r.owner : null);
-      if (h.f || tw < step || r.life > 4) {
+      const r = M.rockets[i], w = WEAPONS[r.weapon ?? CONCUSSOR]; r.life += dt;
+      if (w.gravity) r.v[1] -= w.gravity * dt;
+      const sp = Math.hypot(...r.v) || 1e-6, d = r.v.map(c => c / sp), step = sp * dt;
+      const tw = w.bounce ? step : arena.ray(r.p, d, step), h = rayFighters(r.p, d, tw, r.life < (w.bounce ? 0.3 : 0.08) ? r.owner : null);
+      if (h.f || tw < step || r.life > (w.fuse || 4)) {
         const t = h.f ? h.t : tw;
         M.rockets.splice(i, 1);
-        explode([r.p[0] + d[0] * (t - 0.05), r.p[1] + d[1] * (t - 0.05), r.p[2] + d[2] * (t - 0.05)], r.owner, h.f, w);
+        explode(w.bounce && !h.f ? r.p.slice() : [r.p[0] + d[0] * (t - 0.05), r.p[1] + d[1] * (t - 0.05), r.p[2] + d[2] * (t - 0.05)], r.owner, h.f, w);
         continue;
       }
+      if (w.bounce) { bounceMove(r, w, dt); continue; }
       for (let a = 0; a < 3; a++) r.p[a] += r.v[a] * dt;
+    }
+  }
+  // Move a grenade one axis at a time; an axis that would enter a box reflects instead, losing speed.
+  function bounceMove(r, w, dt) {
+    for (let a = 0; a < 3; a++) {
+      const old = r.p[a]; r.p[a] += r.v[a] * dt;
+      if (!arena.overlap([r.p[0], r.p[1] - 0.12, r.p[2]], 0.12, 0.24)) continue;
+      const speed = Math.abs(r.v[a]);
+      r.p[a] = old; r.v[a] *= -w.bounce;
+      for (let b = 0; b < 3; b++) if (b !== a) r.v[b] *= 0.85;
+      if (speed > 2) emit("bounce", { rocket: r });
     }
   }
   function explode(p, owner, direct, w) {
@@ -335,6 +381,25 @@ function createMatch(opts) {
     }
   }
 
+  // Where the nearest living enemy is now: hunting keeps a few fighters meeting on a large map.
+  function huntNode(f) {
+    let best = null, bd = 1e9;
+    for (const e of M.fighters) if (e !== f && e.alive) { const d = Math.hypot(e.p[0] - f.p[0], e.p[2] - f.p[2]); if (d < bd) { bd = d; best = e; } }
+    return best && arena.nearestNode(best.p);
+  }
+  // The weapon that suits the range, best first. Bullets, not rockets, for a target in the air; a grenade goes down onto lower targets, and now and then across open ground.
+  function botWeapon(f, t, dist) {
+    const lob = dist > 7 && dist < 22 && (f.bot.lob || f.p[1] - t.p[1] > 2);
+    const order = lob ? [BOUNCER, CONCUSSOR, NEEDLER] : dist < 8 ? [SHREDDER, ARC, NEEDLER] : dist < 14 ? [ARC, CONCUSSOR, NEEDLER]
+      : dist < 28 ? (t.ground ? [CONCUSSOR, NEEDLER] : [NEEDLER, CONCUSSOR]) : [LANCE, NEEDLER];
+    return order.find(i => f.ammo[i] > 0);
+  }
+  // Launch angle of the flat arc that lands x metres away and dy up; 45 degrees when out of reach.
+  function lobPitch(w, x, dy) {
+    const s2 = w.speed ** 2, g = w.gravity, disc = s2 * s2 - g * (g * x * x + 2 * dy * s2);
+    return disc < 0 ? Math.PI / 4 : Math.atan2(s2 - Math.sqrt(disc), g * x);
+  }
+
   // ---- Bot brain: fills f.in exactly like the keyboard does for the player ----
   function botThink(f, dt) {
     const B = f.bot, I = f.in, sk = B.skill;
@@ -357,19 +422,19 @@ function createMatch(opts) {
     if (T) {
       B.seen += dt;
       const dist = Math.hypot(T.p[0] - f.p[0], T.p[2] - f.p[2]);
-      const want = dist < 9 ? 0 : dist < 26 ? 1 : 2;
-      if (f.ammo[want] > 0) selectWeapon(f, want); else if (f.ammo[f.weapon] <= 0) autoSwitch(f);
+      const want = botWeapon(f, T, dist);
+      if (want !== undefined) selectWeapon(f, want); else if (f.ammo[f.weapon] <= 0) autoSwitch(f);
       const w = WEAPONS[f.weapon], o = eyeOf(f);
       const lead = w.hitscan ? 0 : dist / w.speed * sk;
       const tx = T.p[0] + T.v[0] * lead, tz = T.p[2] + T.v[2] * lead;
       const ty = w.hitscan ? T.p[1] + 1.15 : T.p[1] + (T.ground ? 0.25 : 0.9);
       const dx = tx - o[0], dy = ty - o[1], dz = tz - o[2];
-      const yaw = Math.atan2(-dx, -dz) + B.errY, pitch = Math.atan2(dy, Math.hypot(dx, dz)) + B.errP;
+      const yaw = Math.atan2(-dx, -dz) + B.errY, pitch = (w.gravity ? lobPitch(w, Math.hypot(dx, dz), dy) : Math.atan2(dy, Math.hypot(dx, dz))) + B.errP;
       const rate = 3 + sk * 9, m = rate * dt;
       const ey = wrap(yaw - f.yaw); f.yaw += clamp(ey, -m, m); f.pitch += clamp(pitch - f.pitch, -m, m);
-      const tol = (w.hitscan && f.weapon === 2 ? 0.03 : 0.08) + 0.6 / Math.max(dist, 1);
-      if (B.seen > 0.55 - sk * 0.4 && Math.abs(wrap(yaw - f.yaw)) < tol) I.fire = true;
-      if ((B.strafeT -= dt) <= 0) { B.strafeT = rand(0.35, 1.2); B.strafe = random() < 0.5 ? -1 : 1; }
+      const tol = (f.weapon === LANCE ? 0.03 : 0.08) + 0.6 / Math.max(dist, 1);
+      if (B.seen > 0.55 - sk * 0.4 && dist < (w.range || 1e9) && Math.abs(wrap(yaw - f.yaw)) < tol) I.fire = true;
+      if ((B.strafeT -= dt) <= 0) { B.strafeT = rand(0.35, 1.2); B.strafe = random() < 0.5 ? -1 : 1; B.lob = random() < 0.25; }
       I.s = B.strafe; I.f = dist > 18 ? 1 : dist < 6 ? -1 : 0;
       I.jump = random() < dt * (0.3 + sk);
       if (random() < dt * 0.3 * sk) I.dodge = true;
@@ -384,8 +449,9 @@ function createMatch(opts) {
       const wantArmor = f.armor < 50 && avail.filter(k => k.kind === "armor");
       const pool = (wantHealth && wantHealth.length) ? wantHealth : (wantArmor && wantArmor.length && random() < 0.6) ? wantArmor : null;
       if (pool) goal = pool.sort((a, b) => Math.hypot(a.p[0] - f.p[0], a.p[2] - f.p[2]) - Math.hypot(b.p[0] - f.p[0], b.p[2] - f.p[2]))[0].node;
+      else if (random() < CFG.hunt) goal = huntNode(f);
       else if (avail.length && random() < 0.6) goal = avail[Math.floor(random() * avail.length)].node;
-      else goal = arena.nodes[Math.floor(random() * arena.nodes.length)];
+      goal = goal || arena.nodes[Math.floor(random() * arena.nodes.length)];
       B.path = arena.findPath(arena.nearestNode(f.p), goal) || [goal]; B.pi = 0; B.stuck = 0; B.lastD = 1e9;
     }
     let n = B.path[B.pi];

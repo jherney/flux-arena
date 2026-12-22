@@ -294,13 +294,15 @@
     const { renderer, scene, camera, arena, weapons } = opts;
     const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const R = makeRng(20261222);
+    const H = arena.size / 2, OUT = H - 32;     // half the arena width; OUT: how much bigger than the original 64 m yard
+    const RING = OUT * Math.SQRT2;              // the same, measured to a corner (for the skyline)
 
     // ---- Renderer, environment light, sky colour ----
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;        // vfx.js renders the scene twice a frame; update once (see markShadows)
     scene.background = new T.Color(0x07060f);
-    scene.fog = new T.Fog(0x0d0a1c, 48, 150);
+    scene.fog = new T.Fog(0x0d0a1c, 48 + OUT, 150 + RING);
     {
       // Image-based light from a small neon "room": cyan and magenta strips, warm ceiling bars.
       const env = new T.Scene(), room = new T.Mesh(new T.BoxGeometry(30, 14, 30), new T.MeshBasicMaterial({ color: 0x0b0c14, side: T.BackSide }));
@@ -319,10 +321,10 @@
     // ---- Lighting: moon key (the one shadow caster), magenta rim, cool hemisphere fill ----
     scene.add(new T.HemisphereLight(0x7080c0, 0x140c1c, 0.3));
     const key = new T.DirectionalLight(0xb8c8ff, 1.4);
-    key.position.set(26, 52, 18); key.target.position.set(0, 0, 0);
+    key.position.set(26, 52, 18).multiplyScalar(H / 32); key.target.position.set(0, 0, 0);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 10, far: 120 });
+    Object.assign(key.shadow.camera, { left: -H * 1.19, right: H * 1.19, top: H * 1.19, bottom: -H * 1.19, near: 10, far: 120 * H / 32 });
     key.shadow.bias = -0.0005; key.shadow.normalBias = 0.04;
     scene.add(key, key.target);
     const rim = new T.DirectionalLight(0xff5ab4, 0.4); rim.position.set(-30, 18, -40); scene.add(rim);
@@ -358,7 +360,7 @@
     // ================= World kit =================
     const W = {}; const bw = k => W[k] || (W[k] = new Builder());
     const boxes = arena.boxes;
-    const perimeter = b => b.kind === "wall" && Math.max(Math.abs(b.min[0]), Math.abs(b.max[0]), Math.abs(b.min[2]), Math.abs(b.max[2])) >= 32.5;
+    const perimeter = b => b.kind === "wall" && Math.max(Math.abs(b.min[0]), Math.abs(b.max[0]), Math.abs(b.min[2]), Math.abs(b.max[2])) >= H + 0.5;
     const down = n => n[1] < -0.5;
     const CONTAINER_TINTS = [0x8c2f2a, 0x1f6f78, 0xb07a1c, 0x3d4a66].map(h => new T.Color(h));
     let containerN = 0;
@@ -395,31 +397,31 @@
     // Perimeter walls: kick plate with a cyan base line, structural ribs every 8 m, lamp fixtures
     // between ribs, twin pipes near the top, and a cap beam with a magenta neon strip.
     const walls = [
-      { axis: "x", c: -32, n: 1 }, { axis: "x", c: 32, n: -1 },    // north (z = -32) and south (z = 32) faces, along x
-      { axis: "z", c: -32, n: 1 }, { axis: "z", c: 32, n: -1 },    // west (x = -32) and east (x = 32) faces, along z
+      { axis: "x", c: -H, n: 1 }, { axis: "x", c: H, n: -1 },    // north and south faces, along x
+      { axis: "z", c: -H, n: 1 }, { axis: "z", c: H, n: -1 },    // west and east faces, along z
     ];
     const SECTOR = [8, 9, 10, 11];
     walls.forEach((wl, wi) => {
       // place(a, y, d): a = position along the wall, d = distance out from the wall face
       const P = (a, d) => wl.axis === "x" ? [a, wl.c + wl.n * d] : [wl.c + wl.n * d, a];
       const span = (a0, a1, y0, y1, d0, d1) => { const [x0, z0] = P(a0, d0), [x1, z1] = P(a1, d1); return boxAt(x0, y0, z0, x1, y1, z1); };
-      D.frame.push(span(-32, 32, 0, 0.55, 0, 0.07));
-      D.neonCyan.push(span(-32, 32, 0.55, 0.6, 0, 0.075));
-      D.frame.push(span(-32, 32, 13.3, 14.2, 0, 0.45));
-      D.neonMagenta.push(span(-32, 32, 13.1, 13.22, 0, 0.3));
-      for (let a = -28; a <= 28; a += 8) {
+      D.frame.push(span(-H, H, 0, 0.55, 0, 0.07));
+      D.neonCyan.push(span(-H, H, 0.55, 0.6, 0, 0.075));
+      D.frame.push(span(-H, H, 13.3, 14.2, 0, 0.45));
+      D.neonMagenta.push(span(-H, H, 13.1, 13.22, 0, 0.3));
+      for (let a = 4 - H; a <= H - 4; a += 8) {
         const [x, z] = P(a, 0.3), base = Math.max(0.55, topAt(x, z));
         D.frame.push(span(a - 0.28, a + 0.28, base, 13.3, 0, 0.22));
         D.steel.push(span(a - 0.12, a + 0.12, base, 13.3, 0.22, 0.26));
         D.frame.push(span(a - 0.4, a + 0.4, 11.9, 12.9, 0, 0.62));          // pipe bracket
       }
-      for (let a = -24; a <= 24; a += 8) {
+      for (let a = 8 - H; a <= H - 8; a += 8) {
         if (a === 0) continue;                                             // centre bay holds the sector letter
         D.dark.push(span(a - 0.9, a + 0.9, 8.45, 8.85, 0, 0.16));
         D.lampWarm.push(span(a - 0.78, a + 0.78, 8.5, 8.62, 0.16, 0.17));
       }
       for (const [y, d, r] of [[12.15, 0.42, 0.16], [12.62, 0.42, 0.12]]) {
-        const g = C(r, r, 64, 10);
+        const g = C(r, r, 2 * H, 10);
         if (wl.axis === "x") g.rotateZ(PI2); else g.rotateX(PI2);
         const [x, z] = P(0, d); g.translate(x, y, z); D.steel.push(g);
       }
@@ -438,17 +440,18 @@
     // corner guards on the tower.
     for (const b of boxes) if (b.kind === "plat") {
       const [x0, , z0] = b.min, [x1, y1, z1] = b.max, t = 0.12, o = 0.03;
-      const exposed = (x, z) => Math.abs(x) < 31.9 && Math.abs(z) < 31.9;
+      const exposed = (x, z) => Math.abs(x) < H - 0.1 && Math.abs(z) < H - 0.1;
       if (exposed(x0 - 0.5, (z0 + z1) / 2)) { hazardStrip(x0 - o, y1 - t, z0, x0 + 0.25, y1 + 0.02, z1); D.neonCyan.push(boxAt(x0 - 0.04, y1 - 0.5, z0, x0, y1 - 0.42, z1)); }
       if (exposed(x1 + 0.5, (z0 + z1) / 2)) { hazardStrip(x1 - 0.25, y1 - t, z0, x1 + o, y1 + 0.02, z1); D.neonCyan.push(boxAt(x1, y1 - 0.5, z0, x1 + 0.04, y1 - 0.42, z1)); }
       if (exposed((x0 + x1) / 2, z0 - 0.5)) { hazardStrip(x0, y1 - t, z0 - o, x1, y1 + 0.02, z0 + 0.25); D.neonCyan.push(boxAt(x0, y1 - 0.5, z0 - 0.04, x1, y1 - 0.42, z0)); }
       if (exposed((x0 + x1) / 2, z1 + 0.5)) { hazardStrip(x0, y1 - t, z1 - 0.25, x1, y1 + 0.02, z1 + o); D.neonCyan.push(boxAt(x0, y1 - 0.5, z1, x1, y1 - 0.42, z1 + 0.04)); }
-      if (x1 - x0 < 12) for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) D.frame.push(boxAt(cx - 0.2, 0, cz - 0.2, cx + 0.2, y1 + 0.02, cz + 0.2));
+      if (x1 - x0 < 12 && b.min[1] === 0) for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) D.frame.push(boxAt(cx - 0.2, 0, cz - 0.2, cx + 0.2, y1 + 0.02, cz + 0.2));
     }
     // Stair nosing: a hazard strip on the outer (descending) edge of each step.
     for (const b of boxes) if (b.kind === "step") {
-      const [x0, , z0] = b.min, [x1, y1, z1] = b.max, front = Math.abs(x1) > Math.abs(x0) ? x1 : x0, s = front === x1 ? -1 : 1;
-      hazardStrip(Math.min(front, front + s * 0.14), y1 - 0.06, z0, Math.max(front, front + s * 0.14), y1 + 0.015, z1);
+      const { axis, dir } = b.front, lo = b.min.slice(), hi = b.max.slice();
+      if (dir > 0) lo[axis] = hi[axis] - 0.14; else hi[axis] = lo[axis] + 0.14;
+      hazardStrip(lo[0], hi[1] - 0.06, lo[2], hi[0], hi[1] + 0.015, hi[2]);
     }
     // Containers: corner posts and castings; hop-over barriers: red warning light on top.
     for (const b of boxes) if (b.kind === "cover") {
@@ -504,12 +507,12 @@
     // Dashed box painted around the tower's footprint.
     for (let x = -11; x < 11; x += 2) { floorDecal(x + 1, DY, -7.5, 2, 0.5, 0, 14); floorDecal(x + 1, DY, 7.5, 2, 0.5, 0, 14); }
     for (let z = -7; z < 7; z += 2) { floorDecal(-11, DY, z + 1, 2, 0.5, PI2, 14); floorDecal(11, DY, z + 1, 2, 0.5, PI2, 14); }
-    for (let k = 0; k < 16; k++) {                           // scorch marks where rockets land
-      const x = (R() - 0.5) * 56, z = (R() - 0.5) * 40;
+    for (let k = 0; k < 28; k++) {                           // scorch marks where rockets land
+      const x = (R() - 0.5) * H * 1.8, z = (R() - 0.5) * H * 1.8;
       if (Math.abs(x) < 9 && Math.abs(z) < 9) continue;
       floorDecal(x, DY - 0.002, z, 2 + R() * 3, 2 + R() * 3, R() * TAU, 2);
     }
-    for (const [x, z] of [[-30.4, -20], [30.4, 20], [-30.4, 20], [30.4, -20], [-8, -30.4 + 6], [8, 30.4 - 6]]) floorDecal(x, (Math.abs(z) > 24 ? 6 : 0) + DY, z, 1.2, 1.2, 0, 3);
+    for (const [x, z] of [[-30.4, -20], [30.4, 20], [-30.4, 20], [30.4, -20], [-8, -27.4], [8, 27.4]]) floorDecal(x, topAt(x, z) + DY, z, 1.2, 1.2, 0, 3);
     walls.forEach(wl => wallDecal(wl, 0, 9.4, 3.2, 3.2, wl.sector));
     const decalMat = new T.MeshStandardMaterial({ map: decalTex, transparent: true, depthWrite: false, roughness: 0.75, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
@@ -548,14 +551,14 @@
     {
       const mast = [], lamps = [], dark = [];
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const x = sx * 39, z = sz * 39, H = 28;
-        for (const [ox, oz] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) mast.push(part(C(0.09, 0.12, H, 6), x + ox, H / 2, z + oz));
-        for (let y = 2; y < H; y += 2.4) {
+        const x = sx * (H + 7), z = sz * (H + 7), tall = 28;
+        for (const [ox, oz] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) mast.push(part(C(0.09, 0.12, tall, 6), x + ox, tall / 2, z + oz));
+        for (let y = 2; y < tall; y += 2.4) {
           mast.push(part(B(1.5, 0.08, 0.08), x, y, z - 0.7), part(B(1.5, 0.08, 0.08), x, y, z + 0.7), part(B(0.08, 0.08, 1.5), x - 0.7, y, z), part(B(0.08, 0.08, 1.5), x + 0.7, y, z));
           mast.push(part(B(0.06, 2.6, 0.06), x, y + 1.2, z - 0.7, 0, 0, 0.6), part(B(0.06, 2.6, 0.06), x, y + 1.2, z + 0.7, 0, 0, -0.6));
         }
         const yaw = Math.atan2(x, z);        // local -z (the lamp face) points at the arena centre
-        const head = new T.Group(); head.position.set(x, H + 0.8, z); head.rotation.set(0, yaw, 0); head.updateMatrixWorld();
+        const head = new T.Group(); head.position.set(x, tall + 0.8, z); head.rotation.set(0, yaw, 0); head.updateMatrixWorld();
         const place = (g, mx, my, mz, rx = 0) => { g.rotateX(rx); g.translate(mx, my, mz); g.applyMatrix4(head.matrixWorld); return g; };
         dark.push(place(B(4.2, 2.2, 0.5), 0, 0, 0, -0.35));
         for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) lamps.push(place(B(0.8, 0.8, 0.06), -1.5 + c, -0.5 + r * 1.0, -0.3, -0.35));
@@ -597,8 +600,8 @@
           if (R() < 0.55) { const ah = 4 + R() * 8; roof.push(part(C(0.12, 0.2, ah, 5), cx, h - 2 + ah / 2, cz)); beacons.push(part(B(0.6, 0.6, 0.6), cx, h - 2 + ah, cz)); }
         }
       };
-      ring(near, 40, 62, 82, 14, 34, new T.Color(1, 1, 1));
-      ring(far, 52, 105, 140, 26, 60, new T.Color(0.45, 0.42, 0.6));
+      ring(near, 48, 62 + RING, 82 + RING, 14, 34, new T.Color(1, 1, 1));
+      ring(far, 56, 105 + RING, 140 + RING, 26, 60, new T.Color(0.45, 0.42, 0.6));
       const winMat = new T.MeshBasicMaterial({ map: wt, color: new T.Color(1.5, 1.5, 1.5), vertexColors: true });
       addMesh(near.build(), winMat, { cast: false, receive: false });
       addMesh(far.build(), winMat, { cast: false, receive: false });
@@ -613,7 +616,7 @@
       const bt = tex(bc, true, aniso); bt.wrapS = bt.wrapT = T.ClampToEdgeWrapping;
       const bm = new T.MeshBasicMaterial({ map: bt, color: new T.Color(2.2, 2.2, 2.2), transparent: true, depthWrite: false, side: T.DoubleSide });
       const boards = [];
-      for (const a of [0.6, 2.4, 4.3]) boards.push(part(new T.PlaneGeometry(22, 5.5), Math.cos(a) * 58, 41, Math.sin(a) * 58, 0, -a - PI2));
+      for (const a of [0.6, 2.4, 4.3]) boards.push(part(new T.PlaneGeometry(22, 5.5), Math.cos(a) * (58 + RING), 41, Math.sin(a) * (58 + RING), 0, -a - PI2));
       addMesh(mergeTo(boards), bm, { cast: false, receive: false });
     }
 
@@ -755,6 +758,26 @@
         glow: [part(B(0.01, 0.01, 0.42), 0, 0.012, -0.33), part(B(0.062, 0.014, 0.2), 0, 0.032, 0.13)],
         glass: [part(C(0.021, 0.021, 0.004, 12), 0, 0.078, -0.081, PI2), part(C(0.018, 0.018, 0.004, 12), 0, 0.078, 0.111, PI2)],
       },
+      { // Shredder: stubby scattergun, two side-by-side barrels with flared mouths, pump grip, shell carrier.
+        frame: [part(B(0.12, 0.1, 0.26), 0, 0, 0.1), part(B(0.06, 0.14, 0.07), 0, -0.1, 0.16, -0.25), part(B(0.13, 0.06, 0.14), 0, -0.05, -0.14)],
+        trim: [...[-0.034, 0.034].flatMap(x => [part(C(0.03, 0.03, 0.34, 12), x, 0.018, -0.18, PI2), part(C(0.036, 0.042, 0.05, 12), x, 0.018, -0.36, PI2)]),
+          part(B(0.02, 0.02, 0.3), 0, 0.055, -0.14), ...[-0.18, -0.14, -0.1].map(z => part(B(0.136, 0.012, 0.014), 0, -0.05, z))],
+        glow: [...[-0.034, 0.034].map(x => part(new T.TorusGeometry(0.034, 0.006, 6, 16), x, 0.018, -0.3)), ...[0.03, 0.08, 0.13, 0.18].map(z => part(B(0.01, 0.05, 0.026), 0.064, 0, z))],
+        glass: [part(B(0.03, 0.02, 0.03), 0, 0.07, 0.08)],
+      },
+      { // Arc: three-pronged emitter around a glowing coil, power cell on top.
+        frame: [part(B(0.08, 0.1, 0.3), 0, 0, 0.08), part(B(0.055, 0.13, 0.07), 0, -0.1, 0.14, -0.25), part(C(0.05, 0.06, 0.1, 12), 0, 0, -0.12, PI2)],
+        trim: [0, 1, 2].map(k => { const a = PI2 + k * TAU / 3; return part(B(0.014, 0.014, 0.26), Math.cos(a) * 0.05, Math.sin(a) * 0.05, -0.27); })
+          .concat(part(B(0.05, 0.02, 0.16), 0, 0.06, 0.08)),
+        glow: [part(C(0.016, 0.016, 0.2, 8), 0, 0, -0.24, PI2), ...[-0.18, -0.23, -0.28].map(z => part(new T.TorusGeometry(0.03, 0.005, 6, 16), 0, 0, z)), ...[-0.012, 0.012].map(x => part(B(0.006, 0.006, 0.12), x, 0.073, 0.08))],
+        glass: [part(new T.SphereGeometry(0.02, 10, 8), 0, 0, -0.36)],
+      },
+      { // Bouncer: short wide tube over a fat rotary drum.
+        frame: [part(C(0.06, 0.06, 0.34, 14), 0, 0.02, -0.16, PI2), part(B(0.07, 0.08, 0.2), 0, 0, 0.16), part(B(0.055, 0.13, 0.07), 0, -0.1, 0.18, -0.25)],
+        trim: [part(C(0.095, 0.095, 0.13, 16), 0, -0.02, 0.03, PI2), part(C(0.07, 0.07, 0.04, 14), 0, 0.02, -0.34, PI2), part(B(0.02, 0.05, 0.02), 0, 0.09, -0.3)],
+        glow: [...[0, 1, 2, 3, 4, 5].map(k => part(C(0.009, 0.009, 0.134, 8), Math.cos(k * TAU / 6) * 0.066, -0.02 + Math.sin(k * TAU / 6) * 0.066, 0.03, PI2)), part(new T.TorusGeometry(0.062, 0.007, 6, 20), 0, 0.02, -0.24)],
+        glass: [part(B(0.026, 0.026, 0.01), 0, 0.09, 0.1)],
+      },
     ];
     const vmBody = new T.MeshStandardMaterial({ color: 0x0a0b10, metalness: 0.6, roughness: 0.45, envMapIntensity: 0.35 });
     const vmTrim = new T.MeshStandardMaterial({ color: 0x23262f, metalness: 0.85, roughness: 0.3, envMapIntensity: 0.5 });
@@ -767,7 +790,8 @@
 
     // ================= Pickups =================
     // Health canister, armour plate, mega core in a cage, ammo crates banded in the weapon colour.
-    const PICK_COLOR = { health: 0x44ff77, mega: 0x3399ff, armor: 0xffc23a, ammo0: weapons[0].color, ammo1: weapons[1].color, ammo2: weapons[2].color };
+    const PICK_COLOR = { health: 0x44ff77, mega: 0x3399ff, armor: 0xffc23a };
+    weapons.forEach((w, i) => { PICK_COLOR["ammo" + i] = w.color; });
     const ARMOR_SHAPE = (() => {
       const s = new T.Shape(); s.moveTo(-0.3, 0.3); s.lineTo(-0.1, 0.34); s.quadraticCurveTo(0, 0.22, 0.1, 0.34); s.lineTo(0.3, 0.3);
       s.lineTo(0.28, -0.05); s.quadraticCurveTo(0.18, -0.3, 0, -0.38); s.quadraticCurveTo(-0.18, -0.3, -0.28, -0.05); s.closePath(); return s;

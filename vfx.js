@@ -419,9 +419,8 @@
         hot: new T.Color(lerp(r, 1, 0.42), lerp(g, 1, 0.42), lerp(b, 1, 0.42)),
       };
     }
-    const WEAPON_HEX = [0x33ccff, 0xff7a1a, 0xc050ff];
-    const PALETTE = WEAPON_HEX.map(palette);
-    PALETTE[3] = palette(0xff8a30); PALETTE[4] = palette(0xffffff); PALETTE[5] = palette(0x66eeff);
+    const PALETTE = opts.weapons.map(w => palette(w.color));
+    const PAL_FIRE = palette(0xff8a30), PAL_WHITE = palette(0xffffff), PAL_PAD = palette(0x66eeff);
     function setPalette(u, pal) {
       u.uColorOuter.value.copy(pal.outer); u.uColorMid.value.copy(pal.mid); u.uColorHot.value.copy(pal.hot);
     }
@@ -678,7 +677,7 @@
       });
     }
     const orbs = makeOrbPool(14);
-    const beams = makeBeamPool(22);
+    const beams = makeBeamPool(26);
     const rings = makeRingPool(22);
     const domes = makeDomePool(14);
 
@@ -770,7 +769,8 @@
       if (!p) { p = palette(hex); palCache.set(hex, p); }
       return p;
     }
-    const PICK_HEX = { health: 0x44ff77, mega: 0x3399ff, armor: 0xffd040, ammo0: 0x33ccff, ammo1: 0xff7a1a, ammo2: 0xc050ff };
+    const PICK_HEX = { health: 0x44ff77, mega: 0x3399ff, armor: 0xffd040 };
+    opts.weapons.forEach((w, i) => { PICK_HEX["ammo" + i] = w.color; });
     const GREY = palette(0x8a93b8), HOT_WHITE = new T.Color(3.4, 3.2, 3.0), COOL_SMOKE = [0.16, 0.14, 0.2];
 
     function easeOutCubic(t) { const c = 1 - clamp(t, 0, 1); return 1 - c * c * c; }
@@ -869,20 +869,21 @@
         });
       }
     }
-    function explosion(p, radius) {
-      radius = radius || 3.8;
-      const pal = PALETTE[3], gy = groundYAt(p);
+    // weapon: the WEAPONS entry that exploded; the Concussor burns orange, a grenade in its own colour.
+    function explosion(p, weapon) {
+      const radius = weapon.splash, fire = !weapon.bounce, pal = fire ? PAL_FIRE : palOf(weapon.color), hex = fire ? 0xff8a30 : weapon.color;
+      const gy = groundYAt(p);
       spawnRing([p[0], gy + 0.05, p[2]], pal, radius * 0.22, radius * 2.1, 0.55, { hdr: 2.0, inner: 0.58, outer: 0.97 });
-      spawnRing([p[0], gy + 0.06, p[2]], PALETTE[4], radius * 0.12, radius * 1.25, 0.34, { hdr: 1.7, inner: 0.66, outer: 0.98 });
+      spawnRing([p[0], gy + 0.06, p[2]], PAL_WHITE, radius * 0.12, radius * 1.25, 0.34, { hdr: 1.7, inner: 0.66, outer: 0.98 });
       spawnOrb(p, pal, radius * 0.42, radius * 0.96, 0.36, { hdr: 1.9 });
-      spawnOrb(p, PALETTE[4], radius * 0.16, radius * 0.42, 0.2, { hdr: 2.0 });
+      spawnOrb(p, PAL_WHITE, radius * 0.16, radius * 0.42, 0.2, { hdr: 2.0 });
       spawnDome([p[0], Math.max(gy, p[1] - radius * 0.35), p[2]], pal, radius * 0.3, radius * 1.35, 0.42, { hdr: 1.3 });
       smokeBurst(p, radius, pal, 12, gy);
       // Ballistic sparks & embers
       for (let i = 0; i < 28; i++) {
         const a = rand() * TAU, el = rand() * 1.15, sp = (4.5 + rand() * 9) * (radius / 3.8);
         const dx = Math.cos(a) * Math.cos(el), dy = Math.sin(el) + 0.12, dz = Math.sin(a) * Math.cos(el);
-        const hot = rand() < 0.5 ? PALETTE[3].hot : HOT_WHITE, k = 2.4 + rand() * 2.2;
+        const hot = rand() < 0.5 ? pal.hot : HOT_WHITE, k = 2.4 + rand() * 2.2;
         spawnSpark(p[0], p[1] + 0.15, p[2], dx * sp, dy * sp, dz * sp, 0.42 + rand() * 0.62, 0.22 + rand() * 0.2, 0.03,
           hot.r * k, hot.g * k, hot.b * k, { floor: gy + 0.04, bounce: 0.4, drag: 1.4, grav: 17 });
       }
@@ -893,16 +894,16 @@
       }
       // Shards
       for (let i = 0; i < 9; i++) {
-        const a = rand() * TAU, sp = 3 + rand() * 6, c = rand() < 0.5 ? PALETTE[3].mid : PALETTE[3].hot;
+        const a = rand() * TAU, sp = 3 + rand() * 6, c = rand() < 0.5 ? pal.mid : pal.hot;
         spawnShard(p[0], p[1] + 0.2, p[2], Math.cos(a) * sp, 2.5 + rand() * 5.5, Math.sin(a) * sp, 0.9 + rand() * 0.7,
           0.1 + rand() * 0.15, c.r * 1.2, c.g * 1.2, c.b * 1.2, gy + 0.06);
       }
-      flashLight(p, 0xff8a30, 5.5, 0.4, radius * 5);
+      flashLight(p, hex, 5.5, 0.4, radius * 5);
       post.bloomPulse = Math.max(post.bloomPulse, 0.45);
       addTrauma(0.42);
       triggerShock(p, 1.0);
-      triggerImpact(0xffc27a, 2, 0.34, 15);
-      triggerWash(0xff8a30, 0.07, 8);
+      triggerImpact(fire ? 0xffc27a : hex, 2, 0.34, 15);
+      triggerWash(hex, 0.07, 8);
     }
     function fragBurst(p, hex) {
       const pal = palOf(hex || 0x66ccff), gy = groundYAt(p), c = [p[0], p[1] + 1.05, p[2]];
@@ -926,23 +927,59 @@
       triggerImpact(hex || 0x66ccff, 0, 0.22, 12);
       triggerShock(c, 0.5);
     }
+    function dirTo(a, b) {
+      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]) || 1;
+      return [d[0] / l, d[1] / l, d[2] / l];
+    }
+    // Shredder: a fan of short tracers (every other pellet), a spark where each pellet lands, a muzzle puff.
+    function shredderFx(e, pal) {
+      const m = e.muzzle;
+      e.ends.forEach((h, i) => {
+        const dir = dirTo(m, h.p);
+        if (i % 2 === 0) spawnBeam(m, h.p, pal, 0.03, 0.09, { hdr: 2.2, r1: 0.01, attack: 90 });
+        if (!h.miss) hitSparks(h.p, h.hit ? dir : [-dir[0], -dir[1], -dir[2]], pal, h.hit ? 3 : 1, 0.55);
+      });
+      const d = dirTo(m, e.ends[0].p);
+      spawnSpark(m[0], m[1], m[2], d[0] * 2, d[1] * 2, d[2] * 2, 0.07, 0.55, 0.15, pal.hot.r * 2.6, pal.hot.g * 2.6, pal.hot.b * 2.6, { grav: 0, drag: 0 });
+      hitSparks(m, d, pal, 7, 0.8);
+      if (e.shooter && Math.hypot(m[0] - camera.position.x, m[2] - camera.position.z) < 1.5) addTrauma(0.1);
+    }
+    // Arc: a crackling bolt, redrawn with a new jagged path on every shot.
+    function arcFx(e, pal) {
+      const m = e.muzzle, h = e.ends[0], end = h.p, len = Math.hypot(end[0] - m[0], end[1] - m[1], end[2] - m[2]);
+      const it = take(bolts);
+      if (it) {
+        const jag = Math.min(0.16, len * 0.03);
+        it.samples.forEach((p, i) => {                       // from the target back to the muzzle; both ends stay put
+          const k = i / (TRAIL_N - 1), j = jag * Math.min(1, 6 * k * (1 - k));
+          p.set(...[0, 1, 2].map(a => lerp(end[a], m[a], k) + (rand() - 0.5) * 2 * j));
+        });
+        it.count = TRAIL_N; it.width = 0.075; it.age = 0; it.life = 0.09;
+        it.u.uTime.value = rand() * 10; it.u.uOpacity.value = 1; it.u.uDissolve.value = 0; it.u.uHdr.value = 2.8;
+        setPalette(it.u, pal); writeTrail(it);
+      }
+      if (!h.miss) hitSparks(end, h.hit ? dirTo(m, end) : dirTo(end, m), pal, h.hit ? 3 : 1, 0.6);
+    }
+    // Grenade touching a surface.
+    function bounceFx(r) { hitSparks(r.p, null, PALETTE[r.weapon], 4, 0.45); }
     function shotFx(e) {
-      const w = e.weapon, pal = PALETTE[w], m = e.muzzle, end = e.end;
+      const w = e.weapon, pal = PALETTE[w], m = e.muzzle;
       if (e.rocket) {
         const r = e.rocket, sp = Math.hypot(r.v[0], r.v[1], r.v[2]) || 1, d = [r.v[0] / sp, r.v[1] / sp, r.v[2] / sp];
-        spawnOrb(m, PALETTE[3], 0.12, 0.3, 0.14, { hdr: 3.2 });
+        if (w === 1) spawnOrb(m, PAL_FIRE, 0.12, 0.3, 0.14, { hdr: 3.2 });
         spawnSmokePuff({ x: m[0], y: m[1], z: m[2], vx: d[0] * 1.2, vy: 0.4, vz: d[2] * 1.2, life: 0.6, s0: 0.25, s1: 0.85,
           hot: [pal.hot.r * 1.8, pal.hot.g * 1.4, pal.hot.b * 1.2], cool: [0.28, 0.25, 0.3], rise: 0.25 });
         hitSparks(m, d, pal, 5, 0.55);
         return;
       }
-      const dx = end[0] - m[0], dy = end[1] - m[1], dz = end[2] - m[2], dl = Math.hypot(dx, dy, dz) || 1;
-      const dir = [dx / dl, dy / dl, dz / dl];
+      if (w === 3) { shredderFx(e, pal); return; }
+      if (w === 4) { arcFx(e, pal); return; }
+      const end = e.ends[0].p, dir = dirTo(m, end);
       if (w === 2) {
         spawnBeam(m, end, pal, 0.075, 0.55, { helix: true, hdr: 2.2, r0: 0.07, r1: 0.02, attack: 60 });
         spawnBeam(m, end, pal, 0.16, 0.16, { hdr: 1.2, r0: 0.16, r1: 0.04, attack: 60 });
         spawnRing(m, pal, 0.08, 0.22, 0.22, { dir, hdr: 1.5, inner: 0.5, outer: 0.95 });
-        spawnRing(m, PALETTE[4], 0.05, 0.13, 0.14, { dir, hdr: 1.3, inner: 0.62, outer: 0.98 });
+        spawnRing(m, PAL_WHITE, 0.05, 0.13, 0.14, { dir, hdr: 1.3, inner: 0.62, outer: 0.98 });
         // An impact right at the camera (you were hit, or fired point-blank) would fill the view with the ring and orb.
         if (Math.hypot(end[0] - camera.position.x, end[1] - camera.position.y, end[2] - camera.position.z) > 1.3) {
           spawnRing(end, pal, 0.12, 0.82, 0.32, { dir: [-dir[0], -dir[1], -dir[2]], hdr: 1.9 });
@@ -957,7 +994,7 @@
         spawnBeam(m, end, pal, 0.035, 0.1, { hdr: 2.4, r0: 0.045, r1: 0.016, attack: 90 });
         spawnBeam(m, end, pal, 0.08, 0.075, { hdr: 1.0, r0: 0.09, r1: 0.03, attack: 90 });
         spawnSpark(m[0], m[1], m[2], dir[0] * 1.5, dir[1] * 1.5, dir[2] * 1.5, 0.06, 0.36, 0.1, pal.hot.r * 2.4, pal.hot.g * 2.4, pal.hot.b * 2.4, { grav: 0, drag: 0 });
-        if (e.hit) {
+        if (e.ends[0].hit) {
           hitSparks(end, dir, pal, 6, 0.7);
           spawnOrb(end, pal, 0.06, 0.22, 0.12, { hdr: 2.0 });
         } else {
@@ -987,9 +1024,9 @@
       }
     }
     function padFx(f) {
-      const pal = PALETTE[5], p = f.p;
+      const pal = PAL_PAD, p = f.p;
       spawnRing([p[0], p[1] + 0.08, p[2]], pal, 0.4, 2.3, 0.52, { hdr: 1.9 });
-      spawnRing([p[0], p[1] + 0.1, p[2]], PALETTE[4], 0.2, 1.2, 0.3, { hdr: 1.6, inner: 0.68, outer: 0.98 });
+      spawnRing([p[0], p[1] + 0.1, p[2]], PAL_WHITE, 0.2, 1.2, 0.3, { hdr: 1.6, inner: 0.68, outer: 0.98 });
       spawnOrb([p[0], p[1] + 0.8, p[2]], pal, 0.3, 1.0, 0.35, { hdr: 1.8 });
       for (let i = 0; i < 16; i++) {
         const a = rand() * TAU, rr = 0.3 + rand() * 0.9, sp = 1.5 + rand() * 2.2;
@@ -1026,7 +1063,7 @@
 
     // ================= Rocket trails (ring-buffer ribbons) =================
     const TRAIL_N = 20, TRAIL_RATE = 0.034;
-    const trailPool = makePool(8, () => {
+    const makeTrail = () => {
       const geo = new T.BufferGeometry();
       const posArr = new Float32Array(TRAIL_N * 2 * 3), uvArr = new Float32Array(TRAIL_N * 2 * 2), idx = [];
       for (let i = 0; i < TRAIL_N; i++) {
@@ -1038,8 +1075,10 @@
       geo.setAttribute("position", pa); geo.setAttribute("uv", new T.BufferAttribute(uvArr, 2)); geo.setIndex(idx);
       const mat = ribbonMat(), mesh = new T.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 6; root.add(mesh);
       const samples = []; for (let i = 0; i < TRAIL_N; i++) samples.push(new T.Vector3());
-      return { mesh, mat, geo, pa, posArr, samples, count: 0, u: mat.uniforms };
-    });
+      return { mesh, mat, geo, pa, posArr, samples, count: 0, width: 0.19, u: mat.uniforms };
+    };
+    const trailPool = makePool(8, makeTrail);
+    const bolts = makePool(8, makeTrail);        // Arc lightning: the same camera-facing ribbon, so it shows when seen end-on
     const rocketTrails = new Map();
 
     function writeTrail(tr) {
@@ -1054,7 +1093,7 @@
         if (tmpB.lengthSq() < 1e-8) tmpB.set(1, 0, 0);
         tmpB.normalize();
         const k = n > 1 ? i / (n - 1) : 1;
-        const w = 0.19 * (1 - k * 0.82) * (i < n ? 1 : 0);
+        const w = tr.width * (1 - k * 0.82) * (i < n ? 1 : 0);
         const o = i * 6;
         pa[o] = s.x - tmpB.x * w; pa[o + 1] = s.y - tmpB.y * w; pa[o + 2] = s.z - tmpB.z * w;
         pa[o + 3] = s.x + tmpB.x * w; pa[o + 4] = s.y + tmpB.y * w; pa[o + 5] = s.z + tmpB.z * w;
@@ -1074,19 +1113,21 @@
       }
       for (const r of rockets) {
         let rec = rocketTrails.get(r);
+        const fire = r.weapon !== 5;                       // rockets burn; grenades glow in their own colour, with no smoke
         if (!rec) {
+          const pal = fire ? PAL_FIRE : PALETTE[r.weapon];
           const trail = take(trailPool);
           if (trail) {
             trail.count = 1;
             for (let i = 0; i < TRAIL_N; i++) trail.samples[i].set(r.p[0], r.p[1], r.p[2]);
             trail.age = 0; trail.u.uTime.value = rand() * 10; trail.u.uOpacity.value = 1; trail.u.uDissolve.value = 0; trail.u.uHdr.value = 2.6;
-            setPalette(trail.u, PALETTE[3]);
+            setPalette(trail.u, pal);
           }
           let orb = take(orbs);
           if (orb) {
             orb.mesh.position.set(r.p[0], r.p[1], r.p[2]); orb.mesh.scale.setScalar(0.17);
             orb.follow = r.p; orb.r0 = 0.17; orb.r1 = 0.17; orb.age = 0; orb.life = 1e9; orb.hdrBase = 3.6;
-            setPalette(orb.u, PALETTE[3]); orb.u.uHdr.value = 3.6; orb.u.uOpacity.value = 1; orb.u.uDissolve.value = 0;
+            setPalette(orb.u, pal); orb.u.uHdr.value = 3.6; orb.u.uOpacity.value = 1; orb.u.uDissolve.value = 0;
           }
           rec = { trail, orb, sT: 0, eT: 0 };
           rocketTrails.set(r, rec);
@@ -1102,13 +1143,13 @@
           } else head.set(r.p[0], r.p[1], r.p[2]);
           writeTrail(tr);
         }
-        if ((rec.sT -= dt) <= 0) {
+        if (fire && (rec.sT -= dt) <= 0) {
           rec.sT = TRAIL_RATE;
           spawnSmokePuff({ x: r.p[0] + (rand() - 0.5) * 0.14, y: r.p[1] + (rand() - 0.5) * 0.14, z: r.p[2] + (rand() - 0.5) * 0.14,
             vx: (rand() - 0.5) * 0.8, vy: 0.35 + rand() * 0.5, vz: (rand() - 0.5) * 0.8, life: 0.5 + rand() * 0.4,
             s0: 0.18, s1: 0.8 + rand() * 0.4, hot: [2.0, 1.0, 0.42], cool: [0.24, 0.21, 0.26], rise: 0.35 });
         }
-        if ((rec.eT -= dt) <= 0) {
+        if (fire && (rec.eT -= dt) <= 0) {
           rec.eT = 0.05;
           spawnSpark(r.p[0], r.p[1], r.p[2], (rand() - 0.5) * 1.6, (rand() - 0.2) * 1.6, (rand() - 0.5) * 1.6, 0.3 + rand() * 0.35,
             0.16 + rand() * 0.1, 0.02, 2.8, 1.3, 0.45, { grav: -0.5, drag: 1.8 });
@@ -1190,6 +1231,11 @@
         it.hu.uOpacity.value = attack * Math.pow(1 - k, 1.3);
         it.hu.uDissolve.value = k * 0.55;
         if (it.helix.visible) it.helix.rotation.y += dt * 11;
+      }
+      // Arc bolts
+      for (const it of bolts) if (it.active) {
+        it.age += dt; if (it.age >= it.life) { put(it); continue; }
+        it.u.uOpacity.value = 1 - it.age / it.life; it.u.uTime.value += dt;
       }
       // rings
       for (let i = 0; i < rings.length; i++) {
@@ -1294,6 +1340,7 @@
     function clear() {
       for (const it of orbs) { if (it.follow) { it.follow = null; it.age = it.life = 1; } put(it); }
       for (const it of beams) put(it);
+      for (const it of bolts) put(it);
       for (const it of rings) put(it);
       for (const it of domes) put(it);
       for (const it of lights) { it.light.intensity = 0; put(it); }
@@ -1315,7 +1362,7 @@
 
     return {
       root, resize, render, warmUp, update, clear, applyShake,
-      shotFx, damageFx, explosion, fragBurst, jumpFx, padFx, pickupFx, respawnFx, shield, syncRockets,
+      shotFx, bounceFx, damageFx, explosion, fragBurst, jumpFx, padFx, pickupFx, respawnFx, shield, syncRockets,
       setReducedMotion(v) { post.reducedMotion = !!v; if (post.reducedMotion) post.impact = 0; },
       seed(n) { const r = makeRng(n); for (let i = 0; i < 8; i++) rand(); },
       get post() { return post; },
