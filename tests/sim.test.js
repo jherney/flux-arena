@@ -98,3 +98,18 @@ test("the same seed replays the same match", () => {
   };
   assert.deepEqual(run(), run());
 });
+
+test("a player given a bot brain plays a whole match on its own", () => {
+  const m = createMatch({ arena, player: { name: "Auto", color: 0, bot: { skill: 0.85 } }, bots: bots(5), random: seeded(3) });
+  const p = m.player;
+  let fired = 0, moved = 0, last = p.p.slice();
+  for (let i = 0; i < 60 * 60 && !m.over; i++) {
+    m.step(1 / 60);
+    if (p.in.fire) fired++;
+    if (p.alive && Math.hypot(p.p[0] - last[0], p.p[2] - last[2]) > 0.01) moved++;
+    last = p.p.slice();
+  }
+  assert.ok(moved > 600, `moved on ${moved} steps`);
+  assert.ok(fired > 0, "fired");
+  assert.ok(p.frags > 0, `frags ${p.frags}`);
+});

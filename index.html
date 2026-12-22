@@ -286,7 +286,7 @@ function startMatch() {
   const bots = BOT_ROSTER.slice(0, SETTINGS.bots).map(([name, color]) =>
     ({ name, color, skill: clamp(SKILL[SETTINGS.diff] + rand(-0.08, 0.08), 0.1, 0.95) }));
   playerWasDead = false;
-  match = createMatch({ arena: ARENA, player: { name: "You", color: 0x66ccff }, bots, emit: onMatchEvent });
+  match = createMatch({ arena: ARENA, player: { name: "You", color: 0x66ccff, bot: AUTOPLAY ? { skill: 0.85 } : null }, bots, emit: onMatchEvent });
   player = match.player;
   for (const f of match.fighters) if (f !== player) botMeshes.set(f, makeBotMesh(f.color));
   state = "play"; paused = false; killer = null;
@@ -315,8 +315,10 @@ function message(text, t) { $("center").textContent = text; msgT = t; }
 // Keyboard and mouse fill the player's intent; the match does the rest.
 function tick(dt) {
   const I = player.in;
-  I.f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0); I.s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  I.jump = !!keys.Space; I.fire = !!mouseDown;
+  if (!player.bot) {                       // with ?bot the sim's bot brain fills the player's intent instead
+    I.f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0); I.s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    I.jump = !!keys.Space; I.fire = !!mouseDown;
+  }
   match.step(dt);
 }
 // Keep meshes in step with the simulation's fighters, rockets and pickups.
@@ -430,6 +432,7 @@ function updateHud() {
 }
 let last = performance.now(), acc = 0, bob = 0, testFrozen = false, frozenFrames = 0;
 const TEST = new URLSearchParams(location.search).has("test");
+const AUTOPLAY = new URLSearchParams(location.search).has("bot");   // ?bot: an AI plays as you; watch from the menu's START
 const STEP = 1 / 120;
 function frame(now) {
   requestAnimationFrame(frame);

@@ -427,7 +427,7 @@ function createMatch(opts) {
     for (const k of M.pickups) if (k.t > 0) k.t -= dt;
   }
 
-  if (opts.player) M.player = newFighter(opts.player.name, opts.player.color, null);
+  if (opts.player) M.player = newFighter(opts.player.name, opts.player.color, opts.player.bot || null);   // bot: autopilot brain
   M.fighters = [...(M.player ? [M.player] : []), ...opts.bots.map(b => newFighter(b.name, b.color, b))];
   for (const f of M.fighters) spawn(f);
   Object.assign(M, { step, selectWeapon, damage });
