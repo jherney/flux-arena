@@ -308,8 +308,7 @@ function scoreTable(list) {
     list.map(f => `<tr class="${f === player ? "me" : ""}"><td style="color:${hex(f)}">${f.name}</td><td>${f.frags}</td><td>${f.deaths}</td></tr>`).join("") + "</table>";
 }
 function feed(html) {
-  const d = document.createElement("div"); d.innerHTML = html; $("feed").appendChild(d);
-  setTimeout(() => d.remove(), 5000);
+  const d = document.createElement("div"); d.innerHTML = html; d.ttl = 5; $("feed").appendChild(d);   // seconds of play; advance() counts it down
   while ($("feed").children.length > 5) $("feed").firstChild.remove();
 }
 function message(text, t) { $("center").textContent = text; msgT = t; }
@@ -450,6 +449,7 @@ function advance(dt, t) {
   while (acc >= STEP && state === "play") { tick(STEP); acc -= STEP; }
   if (state !== "play") return;
   hurtFlash -= dt; dmgT -= dt; hitT -= dt; msgT -= dt; recoil = Math.max(0, recoil - dt * 8);
+  for (const d of [...$("feed").children]) if ((d.ttl -= dt) <= 0) d.remove();   // game time, so the feed holds while paused
   // Camera follows the player; a little view bob while running on the ground.
   const sp = Math.hypot(player.v[0], player.v[2]);
   if (player.ground && sp > 1) bob += dt * sp * 1.4;
