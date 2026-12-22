@@ -67,4 +67,4 @@ The tests run the rules in Node, with no browser: armor, self-damage, spawn prot
 
 Open `index.html?bot` and press START to watch an AI play as you: the player gets the same bot brain the opponents use (skill 0.85), and keyboard and mouse input is ignored. It combines with `?test`.
 
-Open `index.html?test` to enable the screenshot hooks (`window.__THREE_GAME_TEST_HOOKS__`: `seed`, `setState("active-play" | "overview")`, `setPausedForScreenshot`) and `window.__THREE_GAME_DIAGNOSTICS__`. Run `npm install`, then `npm run serve`, then run the canvas inspector with `--url "http://127.0.0.1:5188/?test"`. The latest evidence and scorecard are in `artifacts/final-evidence.md`.
+Open `index.html?test` to enable the screenshot hooks (`window.__THREE_GAME_TEST_HOOKS__`: `seed`, `setState("active-play" | "overview")`, `setPausedForScreenshot`) and `window.__THREE_GAME_DIAGNOSTICS__`. Run `npm install`, then `npm run serve`, then run the canvas inspector with `--url "http://127.0.0.1:5188/?test"`. Captures and reports go in `artifacts/`, which git ignores; the inspector's `--manifest` file belongs there too.
