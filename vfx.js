@@ -935,8 +935,11 @@
         spawnBeam(m, end, pal, 0.16, 0.16, { hdr: 1.2, r0: 0.16, r1: 0.04, attack: 60 });
         spawnRing(m, pal, 0.08, 0.22, 0.22, { dir, hdr: 1.5, inner: 0.5, outer: 0.95 });
         spawnRing(m, PALETTE[4], 0.05, 0.13, 0.14, { dir, hdr: 1.3, inner: 0.62, outer: 0.98 });
-        spawnRing(end, pal, 0.12, 0.82, 0.32, { dir: [-dir[0], -dir[1], -dir[2]], hdr: 1.9 });
-        spawnOrb(end, pal, 0.16, 0.55, 0.24, { hdr: 2.2 });
+        // An impact right at the camera (you were hit, or fired point-blank) would fill the view with the ring and orb.
+        if (Math.hypot(end[0] - camera.position.x, end[1] - camera.position.y, end[2] - camera.position.z) > 1.3) {
+          spawnRing(end, pal, 0.12, 0.82, 0.32, { dir: [-dir[0], -dir[1], -dir[2]], hdr: 1.9 });
+          spawnOrb(end, pal, 0.16, 0.55, 0.24, { hdr: 2.2 });
+        }
         hitSparks(end, dir, pal, 15, 1.0);
         flashLight(end, 0xc050ff, 2.6, 0.28, 9);
         post.bloomPulse = Math.max(post.bloomPulse, 0.28);
