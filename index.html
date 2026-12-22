@@ -9,7 +9,20 @@
   html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif;color:#eef}
   #view{display:block;position:fixed;inset:0}
   .layer{position:fixed;inset:0;pointer-events:none;user-select:none}
-  .panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,4,16,.9);text-align:center;z-index:10;padding:16px;box-sizing:border-box}
+  .panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;overflow:auto;
+    background:radial-gradient(ellipse at center,rgba(6,4,16,.55),rgba(6,4,16,.92) 75%);text-align:center;z-index:10;padding:20px;box-sizing:border-box}
+  /* Angled card: the same geometry as the HUD vitals panel. */
+  .card{position:relative;padding:22px 30px;background:linear-gradient(160deg,rgba(14,10,34,.92),rgba(8,6,20,.82));border-left:3px solid #3cf;
+    clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));box-sizing:border-box}
+  .card h2{font:800 15px system-ui;letter-spacing:.24em;margin:0 0 14px;text-align:left}
+  .menu-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;width:min(980px,100%);text-align:left}
+  .menu-grid p{margin:0 0 12px;line-height:1.45}
+  .tips{font-size:13px;color:#9ab}
+  .actions{display:flex;flex-direction:column;gap:10px;align-items:stretch;margin-top:18px}
+  .actions button{width:100%}
+  button.primary{background:linear-gradient(90deg,#3cf,#7af);color:#06101c;border-color:#3cf;font-weight:800;letter-spacing:.14em}
+  button.primary:hover,button.primary:focus-visible{background:linear-gradient(90deg,#6df,#9bf)}
+  @media (max-width:820px){.menu-grid{grid-template-columns:1fr}}
   .hidden{display:none!important}
   h1{margin:0;font-size:clamp(36px,7vw,80px);letter-spacing:.08em;color:#3cf;text-shadow:0 0 18px #3cf,0 0 42px #a3f}
   h2{margin:0;color:#3cf}
@@ -18,9 +31,14 @@
   button:hover,button:focus-visible{background:#2b1a55;outline:2px solid #3cf}
   table{border-collapse:collapse;font-size:14px;color:#cde}
   td{padding:2px 10px;text-align:left} td:first-child{color:#3cf;font-weight:600;text-align:right}
-  .settings{display:grid;grid-template-columns:auto auto;gap:6px 12px;align-items:center;font-size:14px}
+  .settings{display:grid;grid-template-columns:auto 1fr auto;gap:10px 12px;align-items:center;font-size:14px}
+  .settings select{grid-column:span 2}
+  .settings output{min-width:3.2em;text-align:right;font:700 13px system-ui;color:#3cf;font-variant-numeric:tabular-nums}
   .settings label{text-align:right;color:#9ab}
   select,input{font:14px system-ui}
+  select{background:#120c26;color:#e6ecff;border:1px solid #3a3466;border-radius:4px;padding:5px 8px}
+  select:focus-visible,input:focus-visible{outline:2px solid #3cf;outline-offset:2px}
+  input[type=range]{accent-color:#3cf;width:100%;min-width:120px}
   #xhair{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;background:
     linear-gradient(#3cf,#3cf) center/2px 6px no-repeat, linear-gradient(#3cf,#3cf) center/6px 2px no-repeat;
     border:1px solid rgba(60,200,255,.35);border-radius:50%}
@@ -48,16 +66,20 @@
   #vitals.low{border-left-color:#f34} #vitals.low #hp{color:#f45;animation:pulse .5s infinite alternate}
   @keyframes pulse{to{opacity:.45}}
   #weapons{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:6px}
-  #weapons .slot{width:96px;padding:6px 10px 7px;background:rgba(8,6,20,.62);color:#7c88a0;font:700 11px system-ui;letter-spacing:.14em;text-transform:uppercase;
+  #weapons .slot{width:96px;padding:6px 10px 7px;background:rgba(8,6,20,.62);color:#a3adc4;font:700 11px system-ui;letter-spacing:.14em;text-transform:uppercase;
     clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);border-bottom:2px solid rgba(255,255,255,.12)}
-  #weapons .slot em{font-style:normal;opacity:.6;margin-right:6px}
+  #weapons .slot em{font-style:normal;opacity:.8;margin-right:6px}
   #weapons .slot b{display:block;font:800 15px system-ui;color:#c8d0e0;margin-top:2px}
   #weapons .slot.on{width:150px;background:rgba(12,10,32,.88);color:var(--c);border-bottom-color:var(--c);box-shadow:inset 0 -14px 20px -14px var(--c)}
   #weapons .slot.on b{font-size:34px;line-height:1;color:#fff;text-shadow:0 0 12px var(--c)}
   #weapons .slot.empty b{color:#f45}
-  #dead{position:absolute;top:58%;left:0;right:0;text-align:center;font:600 20px system-ui}
+  #dead{position:absolute;top:56%;left:50%;transform:translateX(-50%);min-width:300px;padding:14px 34px 16px;text-align:center;
+    background:linear-gradient(90deg,transparent,rgba(8,6,20,.86) 18%,rgba(8,6,20,.86) 82%,transparent);border-top:2px solid #f45;border-bottom:1px solid rgba(255,68,85,.35)}
+  #dead b{display:block;font:900 28px system-ui;letter-spacing:.32em;color:#f45;text-shadow:0 0 16px rgba(255,68,85,.6)}
+  #dead span{display:block;margin-top:4px;font:600 15px system-ui;letter-spacing:.08em;color:#dfe6f5}
+  #dead .rbar{height:3px;margin-top:10px;background:rgba(255,255,255,.12)} #dead .rbar i{display:block;height:100%;background:#f45}
   #board{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(6,4,16,.88);padding:16px 22px;border:1px solid #3cf;border-radius:8px}
-  .score td,.score th{padding:3px 14px;text-align:left} .score th{color:#3cf} .score tr.me td{color:#fd4}
+  .score{margin:8px auto 0} .score td,.score th{padding:3px 14px;text-align:left} .score th{color:#3cf} .score tr.me td{color:#fd4}
 </style>
 </head>
 <body>
@@ -75,34 +97,49 @@
 
 <div id="menu" class="panel">
   <h1>FLUX ARENA</h1>
-  <p>Free-for-all deathmatch against bots in the Helix Yard. First to <b>20 frags</b> wins, or the most frags when the 8-minute clock runs out.</p>
-  <table>
-    <tr><td>Mouse</td><td>Aim (click to capture the mouse)</td></tr>
-    <tr><td>W A S D</td><td>Move</td></tr>
-    <tr><td>Space</td><td>Jump. Hold it to bunny-hop and keep your speed</td></tr>
-    <tr><td>Shift</td><td>Dodge in the direction you are moving</td></tr>
-    <tr><td>Left click</td><td>Fire</td></tr>
-    <tr><td>1 2 3 / wheel / Q</td><td>Needler · Concussor · Lance / cycle / last weapon</td></tr>
-    <tr><td>Tab</td><td>Scoreboard</td></tr>
-    <tr><td>Esc</td><td>Pause</td></tr>
-  </table>
-  <p style="font-size:14px">Tips: strafe while turning in the air to gain speed. Fire the Concussor at your feet to rocket-jump. Lance headshots deal 1.4x damage. Glowing pads launch you to the upper decks.</p>
-  <div class="settings">
-    <label for="diff">Bot skill</label><select id="diff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select>
-    <label for="nbots">Bots</label><select id="nbots"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select>
-    <label for="sens">Mouse sensitivity</label><input id="sens" type="range" min="0.3" max="3" step="0.05">
-    <label for="fov">Field of view</label><input id="fov" type="range" min="80" max="120" step="1">
+  <div class="menu-grid">
+    <div class="card">
+      <h2>DEATHMATCH · HELIX YARD</h2>
+      <p>Free-for-all against bots. First to <b>20 frags</b> wins, or the most frags when the 8-minute clock runs out.</p>
+      <table>
+        <tr><td>Mouse</td><td>Aim (click to capture the mouse)</td></tr>
+        <tr><td>W A S D</td><td>Move</td></tr>
+        <tr><td>Space</td><td>Jump. Hold it to bunny-hop and keep your speed</td></tr>
+        <tr><td>Shift</td><td>Dodge in the direction you are moving</td></tr>
+        <tr><td>Left click</td><td>Fire</td></tr>
+        <tr><td>1 2 3 / wheel / Q</td><td>Needler · Concussor · Lance / cycle / last weapon</td></tr>
+        <tr><td>Tab</td><td>Scoreboard</td></tr>
+        <tr><td>Esc</td><td>Pause</td></tr>
+      </table>
+      <p class="tips" style="margin:14px 0 0">Strafe while turning in the air to gain speed. Fire the Concussor at your feet to rocket-jump. Lance headshots deal 1.4x damage. Glowing pads launch you to the upper decks.</p>
+    </div>
+    <div class="card">
+      <h2>MATCH SETUP</h2>
+      <div class="settings">
+        <label for="diff">Bot skill</label><select id="diff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select>
+        <label for="nbots">Bots</label><select id="nbots"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select>
+        <label for="sens">Mouse sensitivity</label><input id="sens" data-setting="sens" type="range" min="0.3" max="3" step="0.05"><output data-for="sens"></output>
+        <label for="fov">Field of view</label><input id="fov" data-setting="fov" type="range" min="80" max="120" step="1"><output data-for="fov"></output>
+      </div>
+      <div class="actions"><button id="startBtn" class="primary">FIGHT</button></div>
+      <p id="menuMsg" style="margin-top:10px"></p>
+    </div>
   </div>
-  <button id="startBtn">FIGHT</button>
-  <p id="menuMsg"></p>
 </div>
 <div id="pause" class="panel hidden">
-  <h2>PAUSED</h2><p>Click Resume to capture the mouse again.</p>
-  <button id="resumeBtn">RESUME</button><button id="quitBtn">QUIT TO MENU</button>
+  <div class="card" style="width:min(400px,100%);text-align:left">
+    <h2>PAUSED</h2>
+    <div class="settings">
+      <label for="psens">Mouse sensitivity</label><input id="psens" data-setting="sens" type="range" min="0.3" max="3" step="0.05"><output data-for="sens"></output>
+      <label for="pfov">Field of view</label><input id="pfov" data-setting="fov" type="range" min="80" max="120" step="1"><output data-for="fov"></output>
+    </div>
+    <div class="actions"><button id="resumeBtn" class="primary">RESUME</button><button id="quitBtn">QUIT TO MENU</button></div>
+  </div>
 </div>
 <div id="over" class="panel hidden">
-  <h1 id="result"></h1><div id="final"></div>
-  <button id="againBtn">PLAY AGAIN</button><button id="menuBtn">MENU</button>
+  <h1 id="result"></h1>
+  <div class="card" style="width:min(440px,100%)"><div id="final"></div>
+    <div class="actions"><button id="againBtn" class="primary">PLAY AGAIN</button><button id="menuBtn">MENU</button></div></div>
 </div>
 
 <script src="three.min.js"></script>
@@ -199,7 +236,7 @@ function sfx(kind, pos) {
 
 // ================= Match glue: the simulation emits events, the page shows them =================
 let match = null, player = null, state = "menu", paused = false;
-let hurtFlash = 0, dmgAngle = 0, dmgT = 0, hitT = 0, hitKill = false, recoil = 0, killer = null, msgT = 0;
+let hurtFlash = 0, dmgAngle = 0, dmgT = 0, hitT = 0, hitKill = false, recoil = 0, killer = null, killerHex = "#fff", msgT = 0;
 const botMeshes = new Map();
 let playerWasDead = false;
 const hex = f => "#" + (f.color || 0xffffff).toString(16).padStart(6, "0");
@@ -231,7 +268,7 @@ function onMatchEvent(type, e) {
       if (a) feed(`<span style="color:${hex(a)}">${a.name}</span> [${e.weapon}] <span style="color:${hex(t)}">${t.name}</span>`);
       else feed(`<span style="color:${hex(t)}">${t.name}</span> self-destructed`);
       if (a === player) { hitT = 0.25; hitKill = true; sfx("frag"); message(`You fragged ${t.name}`, 1.6); }
-      if (t === player) killer = a ? a.name : null;
+      if (t === player) { killer = a ? a.name : null; killerHex = a ? hex(a) : "#fff"; }
       break;
     }
     case "explode": VFX.explosion(e.p, e.weapon.splash); sfx("boom", e.p); break;
@@ -348,11 +385,18 @@ function resumeGame() { paused = false; $("pause").classList.add("hidden"); lock
 ArenaRuntime.onFocusLost(() => { releaseInputs(); if (state === "play") pauseGame(); });
 
 // Menu wiring.
-$("diff").value = SETTINGS.diff; $("nbots").value = SETTINGS.bots; $("sens").value = SETTINGS.sens; $("fov").value = SETTINGS.fov;
+$("diff").value = SETTINGS.diff; $("nbots").value = SETTINGS.bots;
+// Sensitivity and FOV appear in both the menu and the pause card; every copy stays in step.
+const showSetting = k => {
+  document.querySelectorAll(`[data-setting="${k}"]`).forEach(i => { i.value = SETTINGS[k]; });
+  document.querySelectorAll(`output[data-for="${k}"]`).forEach(o => { o.textContent = k === "fov" ? SETTINGS.fov + "°" : SETTINGS.sens.toFixed(2) + "x"; });
+};
+document.querySelectorAll("[data-setting]").forEach(i => i.addEventListener("input", () => {
+  const k = i.dataset.setting; SETTINGS[k] = +i.value; saveSettings(); showSetting(k); if (k === "fov") resize();
+}));
+showSetting("sens"); showSetting("fov");
 $("diff").onchange = e => { SETTINGS.diff = +e.target.value; saveSettings(); };
 $("nbots").onchange = e => { SETTINGS.bots = +e.target.value; saveSettings(); };
-$("sens").oninput = e => { SETTINGS.sens = +e.target.value; saveSettings(); };
-$("fov").oninput = e => { SETTINGS.fov = +e.target.value; saveSettings(); resize(); };
 $("startBtn").onclick = () => { audio(); startMatch(); };
 $("againBtn").onclick = startMatch;
 $("resumeBtn").onclick = resumeGame;
@@ -377,7 +421,9 @@ function updateHud() {
   const s = Math.ceil(match.time); setText("clock", `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
   if (!$("board").classList.contains("hidden")) setHtml("board", scoreTable(ranked));
   $("dead").classList.toggle("hidden", p.alive);
-  if (!p.alive) setText("dead", `${killer ? "Fragged by " + killer : "You died"} · respawning in ${Math.max(0, p.respawnT).toFixed(1)}s`);
+  if (!p.alive) {
+    setHtml("dead", `<b>ELIMINATED</b><span>${killer ? `by <span style="display:inline;color:${killerHex}">${killer}</span> · ` : ""}respawn in ${Math.max(0, p.respawnT).toFixed(1)}s</span><div class="rbar"><i style="width:${Math.min(100, 100 * Math.max(0, p.respawnT) / CFG.respawn).toFixed(0)}%"></i></div>`);
+  }
   setStyle("flash", "opacity", Math.max(0, hurtFlash * 2.2, p.alive && p.hp < 30 ? 0.35 : 0).toFixed(2));
   setStyle("dmgdir", "opacity", Math.max(0, dmgT).toFixed(2)); if (dmgT > 0) setStyle("dmgdir", "transform", `rotate(${(-dmgAngle).toFixed(2)}rad)`);
   setStyle("hitm", "opacity", hitT > 0 ? "1" : "0"); if ($("hitm").className !== (hitKill ? "kill" : "")) $("hitm").className = hitKill ? "kill" : "";
