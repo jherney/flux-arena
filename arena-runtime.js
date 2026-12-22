@@ -11,19 +11,24 @@ function onFocusLost(onLost) {
   document.addEventListener("visibilitychange", () => { if (document.hidden) onLost(); });
 }
 
-// Picks a render-resolution scale from measured frame times, in 1-second windows:
-// a window slower than slowMs drops one step; fastWindows windows in a row faster than fastMs raise one step.
+// Picks a render-resolution scale from measured frame times, in 1-second windows.
+// Each window is judged by its median frame time, so a lone driver or GC stall (which a lower
+// resolution would not fix) cannot drop the scale: a window slower than slowMs drops one step;
+// fastWindows windows in a row faster than fastMs raise one step. On a vsynced display frames
+// never beat the refresh interval, so fastMs must sit above it (16.7 ms at 60 Hz).
 // apply(scale) is called whenever the scale changes.
 function createResolutionGovernor({ steps, slowMs, fastMs, fastWindows = 3, apply }) {
-  let i = 0, total = 0, frames = 0, fastRun = 0;
+  let i = 0, total = 0, fastRun = 0;
+  const window = [];
   return {
     get scale() { return steps[i]; },
     sample(frameMs) {
-      total += frameMs; frames++;
+      total += frameMs; window.push(frameMs);
       if (total < 1000) return;
-      const avg = total / frames; total = frames = 0;
-      if (avg > slowMs && i < steps.length - 1) { i++; fastRun = 0; apply(steps[i]); }
-      else if (avg < fastMs && i > 0) { if (++fastRun >= fastWindows) { i--; fastRun = 0; apply(steps[i]); } }
+      window.sort((a, b) => a - b);
+      const median = window[window.length >> 1]; total = 0; window.length = 0;
+      if (median > slowMs && i < steps.length - 1) { i++; fastRun = 0; apply(steps[i]); }
+      else if (median < fastMs && i > 0) { if (++fastRun >= fastWindows) { i--; fastRun = 0; apply(steps[i]); } }
       else fastRun = 0;
     },
   };

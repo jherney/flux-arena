@@ -131,7 +131,7 @@ renderer.domElement.id = "view";
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.info.autoReset = false;
 // Render resolution drops automatically when frames run slow (arena-runtime.js).
-const resGov = ArenaRuntime.createResolutionGovernor({ steps: [1, 0.8, 0.65, 0.5], slowMs: 22, fastMs: 15,
+const resGov = ArenaRuntime.createResolutionGovernor({ steps: [1, 0.8, 0.65, 0.5], slowMs: 22, fastMs: 18,
   apply: () => { applyRes(); renderer.setSize(innerWidth, innerHeight); if (VFX) VFX.resize(); } });
 const applyRes = () => renderer.setPixelRatio(Math.min(devicePixelRatio, 1) * resGov.scale);
 applyRes();
