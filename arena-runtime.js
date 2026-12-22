@@ -1,6 +1,6 @@
 // Arena runtime: browser plumbing shared by Flux Arena and Neon Arena.
 // The two games live in separate repositories, so each keeps an identical copy of this file.
-// After changing it, copy it to the other game:  cp arena-runtime.js ../fps-shooter/   (or ../flux-arena/)
+// After changing it, copy it into Neon Arena too (github.com/jherney/fps-shooter; clone it if it is not checked out).
 "use strict";
 (function (root) {
 
