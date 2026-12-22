@@ -34,6 +34,7 @@
   td{padding:2px 10px;text-align:left} td:first-child{color:#3cf;font-weight:600;text-align:right}
   .settings{display:grid;grid-template-columns:auto 1fr auto;gap:10px 12px;align-items:center;font-size:14px}
   .settings select{grid-column:span 2}
+  .settings input[type=checkbox]{justify-self:start;width:18px;height:18px;margin:0;accent-color:#3cf}
   .settings output{min-width:3.2em;text-align:right;font:700 13px system-ui;color:#3cf;font-variant-numeric:tabular-nums}
   .settings label{text-align:right;color:#9ab}
   select,input{font:14px system-ui}
@@ -122,7 +123,8 @@
     <div class="card">
       <h2>MATCH SETUP</h2>
       <div class="settings">
-        <label for="diff">Bot skill</label><select id="diff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select>
+        <label for="level">Difficulty</label><select id="level"></select>
+        <label for="assist">Aim assistance</label><input id="assist" type="checkbox"><span></span>
         <label for="sens">Mouse sensitivity</label><input id="sens" data-setting="sens" type="range" min="0.3" max="3" step="0.05"><output data-for="sens"></output>
         <label for="fov">Field of view</label><input id="fov" data-setting="fov" type="range" min="80" max="120" step="1"><output data-for="fov"></output>
       </div>
@@ -162,7 +164,9 @@ if (typeof THREE === "undefined" || typeof createMatch === "undefined" || typeof
 }
 // The simulation (sim.js) owns the rules; this page draws, plays sound, shows the HUD and reads input.
 const TEST = new URLSearchParams(location.search).has("test");
-const SETTINGS = Object.assign({ sens: 1, fov: 100, diff: 1 }, JSON.parse(localStorage.getItem("fluxArenaSettings") || "{}"));
+const SETTINGS = Object.assign({ sens: 1, fov: 100, level: 0, assist: true }, JSON.parse(localStorage.getItem("fluxArenaSettings") || "{}"));
+// Older saves hold `diff`: 2 was the hardest and still is; 0 and 1 (the old default) were too hard for a new player, so they start on Easy.
+if ("diff" in SETTINGS) { if (SETTINGS.diff === 2) SETTINGS.level = LEVELS.length - 1; delete SETTINGS.diff; }
 const saveSettings = () => localStorage.setItem("fluxArenaSettings", JSON.stringify(SETTINGS));
 const rand = (a, b) => a + Math.random() * (b - a);
 const ARENA = createArena(helixYard());
@@ -295,10 +299,11 @@ function clearMatchMeshes() {
 }
 function startMatch() {
   clearMatchMeshes();
+  const level = LEVELS[SETTINGS.level] || LEVELS[0];
   const bots = BOT_ROSTER.slice(0, CFG.bots).map(([name, color]) =>
-    ({ name, color, skill: clamp(SKILL[SETTINGS.diff] + rand(-0.08, 0.08), 0.1, 0.95) }));
+    ({ ...level, name, color, skill: clamp(level.skill + rand(-0.08, 0.08), 0.1, 0.95) }));
   playerWasDead = false;
-  match = createMatch({ arena: ARENA, player: { name: "You", color: 0x66ccff, bot: AUTOPLAY ? { skill: 0.85 } : null }, bots, emit: onMatchEvent });
+  match = createMatch({ arena: ARENA, player: { name: "You", color: 0x66ccff, bot: AUTOPLAY ? { skill: 0.85 } : null, assist: SETTINGS.assist && !AUTOPLAY ? CFG.assist : 0 }, bots, emit: onMatchEvent });
   player = match.player;
   for (const f of match.fighters) if (f !== player) botMeshes.set(f, makeBotMesh(f.color));
   state = "play"; paused = false; killer = null;
@@ -329,7 +334,7 @@ function tick(dt) {
   const I = player.in;
   if (!player.bot) {                       // with ?bot the sim's bot brain fills the player's intent instead
     I.f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0); I.s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    I.jump = !!keys.Space; I.fire = !!mouseDown;
+    I.jump = !!keys.Space; I.fire = mouseDown || clicked; clicked = false;
   }
   match.step(dt);
 }
@@ -358,7 +363,7 @@ function syncWorld(dt, t) {
 
 // ================= Input =================
 const keys = {};
-let mouseDown = false;
+let mouseDown = false, clicked = false;   // clicked: a press not yet seen by a step, so a click shorter than a slow frame still fires
 const canvas = renderer.domElement;
 function lockMouse() { try { canvas.requestPointerLock?.(); } catch (e) { /* not available */ } }
 addEventListener("keydown", e => {
@@ -373,7 +378,7 @@ addEventListener("keydown", e => {
   keys[e.code] = true;
 });
 addEventListener("keyup", e => { keys[e.code] = false; if (e.code === "Tab") $("board").classList.add("hidden"); });
-canvas.addEventListener("mousedown", e => { if (state !== "play") return; if (document.pointerLockElement !== canvas) lockMouse(); if (e.button === 0) mouseDown = true; });
+canvas.addEventListener("mousedown", e => { if (state !== "play") return; if (document.pointerLockElement !== canvas) lockMouse(); if (e.button === 0) mouseDown = clicked = true; });
 addEventListener("mouseup", e => { if (e.button === 0) mouseDown = false; });
 addEventListener("wheel", e => {
   if (state !== "play" || !player.alive) return;
@@ -392,13 +397,14 @@ document.addEventListener("pointerlockchange", () => {
   if (wasLocked && !locked && state === "play") pauseGame();   // browsers use Esc to release the mouse
   wasLocked = locked;
 });
-function releaseInputs() { for (const k in keys) keys[k] = false; mouseDown = false; if (player) player.in.dodge = false; }
+function releaseInputs() { for (const k in keys) keys[k] = false; mouseDown = clicked = false; if (player) player.in.dodge = false; }
 function pauseGame() { if (state !== "play") return; paused = true; releaseInputs(); $("pause").classList.remove("hidden"); }
 function resumeGame() { paused = false; $("pause").classList.add("hidden"); lockMouse(); last = performance.now(); }
 ArenaRuntime.onFocusLost(() => { releaseInputs(); if (state === "play") pauseGame(); });
 
 // Menu wiring.
-$("diff").value = SETTINGS.diff;
+$("level").innerHTML = LEVELS.map((l, i) => `<option value="${i}">${l.name}</option>`).join("");
+$("level").value = SETTINGS.level; $("assist").checked = SETTINGS.assist;
 // Sensitivity and FOV appear in both the menu and the pause card; every copy stays in step.
 const showSetting = k => {
   document.querySelectorAll(`[data-setting="${k}"]`).forEach(i => { i.value = SETTINGS[k]; });
@@ -408,7 +414,8 @@ document.querySelectorAll("[data-setting]").forEach(i => i.addEventListener("inp
   const k = i.dataset.setting; SETTINGS[k] = +i.value; saveSettings(); showSetting(k); if (k === "fov") resize();
 }));
 showSetting("sens"); showSetting("fov");
-$("diff").onchange = e => { SETTINGS.diff = +e.target.value; saveSettings(); };
+$("level").onchange = e => { SETTINGS.level = +e.target.value; saveSettings(); };
+$("assist").onchange = e => { SETTINGS.assist = e.target.checked; saveSettings(); };
 $("startBtn").onclick = () => { audio()?.resume(); startMatch(); };   // browsers only start sound on a click
 // Touch-only devices could start a match but never move, pause or quit. Plugging in a mouse unlocks it.
 const finePointer = matchMedia("(any-pointer: fine)");

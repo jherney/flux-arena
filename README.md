@@ -57,7 +57,14 @@ You carry all six from the start. Each has its own ammo pickup on the map, in th
 
 ## Settings
 
-The menu sets bot skill, mouse sensitivity and FOV. They are saved in localStorage.
+The menu sets difficulty, aim assistance, mouse sensitivity and FOV. They are saved in localStorage.
+
+- **Easy** (default): bots aim loosely, react late, move slowly and pause between bursts. Made for a first match.
+- **Normal**: the same, but less so.
+- **Hard** and **Expert**: bots move at full speed and aim well.
+- **Aim assistance** bends bullets that would pass just outside an enemy onto it. It does not turn your view, steer rockets or grenades, or give free headshots. Untick it to turn it off.
+
+The numbers behind each level are in `LEVELS` at the top of `sim.js`.
 
 ## Files
 
@@ -78,7 +85,7 @@ Keep all six next to each other.
 node --test
 ```
 
-The tests run the rules in Node, with no browser: armor, self-damage, spawn protection, the frag limit, rocket splash being blocked by walls, map size, reachability of every pickup and spawn point, the 3-bot count and pace of fights, each new weapon, bots using every weapon, and a seeded bot-only match.
+The tests run the rules in Node, with no browser: armor, self-damage, spawn protection, the frag limit, rocket splash being blocked by walls, map size, reachability of every pickup and spawn point, the 3-bot count and pace of fights, difficulty (played by the simulated beginner in `tests/beginner.js`), aim assistance, each new weapon, bots using every weapon, and a seeded bot-only match.
 
 ## Type checking
 

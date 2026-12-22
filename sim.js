@@ -15,6 +15,7 @@ const CFG = {
   // Computer opponents per match; how often a roaming bot heads for an enemy; how far from enemies you respawn.
   bots: 3, hunt: 0.6, spawnDist: 28,
   fragLimit: 20, timeLimit: 480, respawn: 2, spawnProtect: 1.2,
+  assist: 0.035,   // aim assistance: how far outside an enemy's outline a bullet still bends onto it, in radians (2 degrees)
 };
 // A weapon is hitscan (optionally with pellets, or a range it cannot reach past) or launches a projectile
 // (a straight rocket, or with `bounce` a grenade that arcs, bounces and goes off when its fuse runs out).
@@ -28,7 +29,15 @@ const WEAPONS = [
     ammo: 5, max: 20, pickup: 5, color: 0x9dff3c, css: "#9f4" },
 ];
 const [NEEDLER, CONCUSSOR, LANCE, SHREDDER, ARC, BOUNCER] = WEAPONS.keys();
-const SKILL = [0.3, 0.6, 0.88];
+// Difficulty levels. `skill` (0..1) sets a bot's turning speed, reaction time and aim. The rest is optional:
+// sway = aim error in radians, pace = running speed in a fight, slow = extra reaction time in seconds,
+// burst and rest = seconds of firing and of holding fire in between, calm = no dodging or jumping in a fight.
+const LEVELS = [
+  { name: "Easy",   skill: 0.15, sway: 0.13, pace: 0.45, slow: 0.7, burst: 0.7, rest: 1.1, calm: true },
+  { name: "Normal", skill: 0.25, sway: 0.1, pace: 0.55, slow: 0.5, burst: 0.8, rest: 0.8 },
+  { name: "Hard",   skill: 0.6 },
+  { name: "Expert", skill: 0.88 },
+];
 const BOT_ROSTER = [["Vex", 0xff4466], ["Kestrel", 0x44ff88], ["Bramble", 0xffcc33], ["Nyx", 0xaa66ff],
   ["Torque", 0x33ddff], ["Sable", 0xff8844], ["Quill", 0x88aaff]];
 const RESPAWN_TIME = { mega: 35, armor: 25, health: 15, ammo0: 12, ammo1: 15, ammo2: 18, ammo3: 15, ammo4: 15, ammo5: 18 };
@@ -193,7 +202,7 @@ function createArena(def) {
 }
 
 // ================= Match =================
-// opts: { arena, player: {name, color} | null, bots: [{name, color, skill}], random?, emit? }
+// opts: { arena, player: {name, color, assist?} | null, bots: [{name, color, ...a level}], random?, emit? }
 // Events: jump, pad, shot, bounce, damage, frag, explode, pickup, end.
 function createMatch(opts) {
   const arena = opts.arena, emit = opts.emit || (() => {}), random = opts.random || Math.random;
@@ -205,8 +214,9 @@ function createMatch(opts) {
     return {
       name, color, p: [0, 0, 0], v: [0, 0, 0], yaw: 0, pitch: 0, hp: 0, armor: 0, alive: false, respawnT: 0.3,
       frags: 0, deaths: 0, ammo: [], weapon: 0, lastWeapon: 1, cool: 0, ground: false, canStep: false, dodgeT: 0, protect: 0,
-      in: { f: 0, s: 0, jump: false, dodge: false, fire: false },
-      bot: bot ? { skill: bot.skill, think: 0, target: null, seen: 0, strafe: 1, strafeT: 0, lob: false, path: null, pi: 0,
+      pace: 1, assist: 0, in: { f: 0, s: 0, jump: false, dodge: false, fire: false },
+      bot: bot ? { skill: bot.skill, sway: bot.sway || 0, pace: bot.pace || 1, slow: bot.slow || 0, burst: bot.burst || 0, rest: bot.rest || 0, calm: !!bot.calm,
+        swayT: random() * 10, burstT: 0, resting: false, think: 0, target: null, seen: 0, strafe: 1, strafeT: 0, lob: false, path: null, pi: 0,
         stuck: 0, lastD: 1e9, errY: 0, errP: 0, attacker: null } : null,
     };
   }
@@ -241,6 +251,20 @@ function createMatch(opts) {
     }
     return { f: hit, t: best, head };
   }
+  // Aim assistance: a bullet that would pass just outside a visible enemy bends onto the nearest part of its body.
+  function assistAim(f, w) {
+    const o = eyeOf(f); let best = f.assist, yaw = f.yaw, pitch = f.pitch;
+    for (const e of M.fighters) {
+      if (e === f || !e.alive) continue;
+      const dx = e.p[0] - o[0], dz = e.p[2] - o[2], dist = Math.hypot(dx, dz);
+      if (dist < 1 || dist > (w.range || 60)) continue;
+      const ey = Math.atan2(-dx, -dz), off = wrap(ey - f.yaw), side = Math.max(0, Math.abs(off) - 0.4 / dist);
+      const aim = clamp(f.pitch, Math.atan2(e.p[1] + 0.5 - o[1], dist), Math.atan2(e.p[1] + 1.4 - o[1], dist));   // knee to neck: never a free headshot
+      const miss = Math.hypot(side, aim - f.pitch);
+      if (miss > 0 && miss < best && arena.canSee(f, e)) { best = miss; yaw = side > 0 ? ey : f.yaw; pitch = aim; }
+    }
+    return dirFrom(yaw, pitch);
+  }
   function damage(t, amount, a, weapon, fromPos) {
     if (!t.alive || M.over) return;
     if (t.protect > 0 && a !== t) return;
@@ -264,7 +288,7 @@ function createMatch(opts) {
     if (f.cool > 0) return;
     if (f.ammo[f.weapon] <= 0) { autoSwitch(f); return; }
     f.cool = w.rate; f.ammo[f.weapon]--;
-    const o = eyeOf(f), d = dirFrom(f.yaw, f.pitch);
+    const o = eyeOf(f), d = f.assist && w.hitscan ? assistAim(f, w) : dirFrom(f.yaw, f.pitch);
     // Visual muzzle point: right of and below the eye.
     const rx = Math.cos(f.yaw), rz = -Math.sin(f.yaw);
     const muzzle = [o[0] + rx * 0.25 + d[0] * 0.6, o[1] - 0.2 + d[1] * 0.6, o[2] + rz * 0.25 + d[2] * 0.6];
@@ -356,7 +380,7 @@ function createMatch(opts) {
     if (wasGround && !jumped) {
       const sp = Math.hypot(v[0], v[2]);
       if (sp > 0) { const k = Math.max(0, sp - Math.max(sp, 3) * CFG.friction * dt) / sp; v[0] *= k; v[2] *= k; }
-      if (wl > 1e-6) accelerate(v, wx, wz, CFG.groundSpeed, CFG.groundAccel, 1e9, dt);
+      if (wl > 1e-6) accelerate(v, wx, wz, CFG.groundSpeed * f.pace, CFG.groundAccel, 1e9, dt);
     } else if (wl > 1e-6) accelerate(v, wx, wz, CFG.groundSpeed, CFG.airAccel, CFG.airCap, dt);
     v[1] -= CFG.gravity * dt;
     f.canStep = wasGround && !jumped; f.ground = false;
@@ -403,7 +427,7 @@ function createMatch(opts) {
   // ---- Bot brain: fills f.in exactly like the keyboard does for the player ----
   function botThink(f, dt) {
     const B = f.bot, I = f.in, sk = B.skill;
-    I.f = I.s = 0; I.jump = false; I.fire = false;
+    I.f = I.s = 0; I.jump = false; I.fire = false; f.pace = 1;
     if ((B.think -= dt) <= 0) {
       B.think = rand(0.12, 0.25);
       let best = null, bd = 1e9;
@@ -420,7 +444,8 @@ function createMatch(opts) {
     }
     const T = B.target && B.target.alive ? B.target : null;
     if (T) {
-      B.seen += dt;
+      B.seen += dt; B.swayT += dt; f.pace = B.pace;
+      if (B.rest && (B.burstT -= dt) <= 0) { B.resting = !B.resting; B.burstT = (B.resting ? B.rest : B.burst) * rand(0.7, 1.3); }
       const dist = Math.hypot(T.p[0] - f.p[0], T.p[2] - f.p[2]);
       const want = botWeapon(f, T, dist);
       if (want !== undefined) selectWeapon(f, want); else if (f.ammo[f.weapon] <= 0) autoSwitch(f);
@@ -429,15 +454,15 @@ function createMatch(opts) {
       const tx = T.p[0] + T.v[0] * lead, tz = T.p[2] + T.v[2] * lead;
       const ty = w.hitscan ? T.p[1] + 1.15 : T.p[1] + (T.ground ? 0.25 : 0.9);
       const dx = tx - o[0], dy = ty - o[1], dz = tz - o[2];
-      const yaw = Math.atan2(-dx, -dz) + B.errY, pitch = (w.gravity ? lobPitch(w, Math.hypot(dx, dz), dy) : Math.atan2(dy, Math.hypot(dx, dz))) + B.errP;
+      const yaw = Math.atan2(-dx, -dz) + B.errY + B.sway * Math.sin(B.swayT * 2.3), pitch = (w.gravity ? lobPitch(w, Math.hypot(dx, dz), dy) : Math.atan2(dy, Math.hypot(dx, dz))) + B.errP + B.sway * 0.5 * Math.sin(B.swayT * 3.1);
       const rate = 3 + sk * 9, m = rate * dt;
       const ey = wrap(yaw - f.yaw); f.yaw += clamp(ey, -m, m); f.pitch += clamp(pitch - f.pitch, -m, m);
       const tol = (f.weapon === LANCE ? 0.03 : 0.08) + 0.6 / Math.max(dist, 1);
-      if (B.seen > 0.55 - sk * 0.4 && dist < (w.range || 1e9) && Math.abs(wrap(yaw - f.yaw)) < tol) I.fire = true;
+      if (!B.resting && B.seen > 0.55 - sk * 0.4 + B.slow && dist < (w.range || 1e9) && Math.abs(wrap(yaw - f.yaw)) < tol) I.fire = true;
       if ((B.strafeT -= dt) <= 0) { B.strafeT = rand(0.35, 1.2); B.strafe = random() < 0.5 ? -1 : 1; B.lob = random() < 0.25; }
       I.s = B.strafe; I.f = dist > 18 ? 1 : dist < 6 ? -1 : 0;
-      I.jump = random() < dt * (0.3 + sk);
-      if (random() < dt * 0.3 * sk) I.dodge = true;
+      I.jump = !B.calm && random() < dt * (0.3 + sk);
+      if (!B.calm && random() < dt * 0.3 * sk) I.dodge = true;
       B.path = null;
       return;
     }
@@ -494,12 +519,13 @@ function createMatch(opts) {
   }
 
   if (opts.player) M.player = newFighter(opts.player.name, opts.player.color, opts.player.bot || null);   // bot: autopilot brain
+  if (M.player) M.player.assist = opts.player.assist || 0;
   M.fighters = [...(M.player ? [M.player] : []), ...opts.bots.map(b => newFighter(b.name, b.color, b))];
   for (const f of M.fighters) spawn(f);
   Object.assign(M, { step, selectWeapon, damage });
   return M;
 }
 
-const api = { CFG, WEAPONS, SKILL, BOT_ROSTER, clamp, wrap, eyeOf, dirFrom, helixYard, createArena, createMatch };
+const api = { CFG, WEAPONS, LEVELS, BOT_ROSTER, clamp, wrap, eyeOf, dirFrom, helixYard, createArena, createMatch };
 if (typeof module !== "undefined" && module.exports) module.exports = api; else Object.assign(root, api);
 })(typeof globalThis !== "undefined" ? globalThis : this);
