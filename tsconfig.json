@@ -1,0 +1,14 @@
+{
+  // Type checking only (npm run typecheck): the game still runs as plain JavaScript with no build step.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "types": ["three"],      // matches the bundled three.min.js (r149); update them together
+    "skipLibCheck": true
+  },
+  "files": ["sim.js", "arena-runtime.js", "vfx.js", "art.js"]
+}

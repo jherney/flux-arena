@@ -234,9 +234,9 @@ function createMatch(opts) {
     let best = maxT, hit = null, head = false;
     for (const f of M.fighters) {
       if (!f.alive || f === skip) continue;
-      for (const [y, r, hd] of [[0.55, 0.45, false], [1.15, 0.42, false], [1.62, 0.27, true]]) {
+      for (const [y, r] of [[0.55, 0.45], [1.15, 0.42], [1.62, 0.27]]) {
         const t = raySphere(o, d, [f.p[0], f.p[1] + y, f.p[2]], r);
-        if (t >= 0 && t < best) { best = t; hit = f; head = hd; }
+        if (t >= 0 && t < best) { best = t; hit = f; head = y > 1.5; }
       }
     }
     return { f: hit, t: best, head };

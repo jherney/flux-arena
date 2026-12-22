@@ -315,7 +315,7 @@
       const pm = new T.PMREMGenerator(renderer);
       scene.environment = pm.fromScene(env, 0.03).texture;
       pm.dispose();
-      env.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+      env.traverse(o => { if (o instanceof T.Mesh) { o.geometry.dispose(); o.material.dispose(); } });
     }
 
     // ---- Lighting: moon key (the one shadow caster), magenta rim, cool hemisphere fill ----
@@ -531,9 +531,9 @@
 
     // ================= Backdrop: sky, stars, floodlight masts, skyline =================
     {
-      const sky = new T.SphereGeometry(190, 32, 16), col = [], top = new T.Color(0x04030a), mid = new T.Color(0x120a2a), hor = new T.Color(0x3a1352);
-      for (let k = 0; k < sky.attributes.position.count; k++) {
-        const y = Math.max(0, sky.attributes.position.getY(k) / 190), c = y < 0.18 ? hor.clone().lerp(mid, y / 0.18) : mid.clone().lerp(top, Math.pow((y - 0.18) / 0.82, 0.6));
+      const sky = new T.SphereGeometry(190, 32, 16), pos = /** @type {import("three").BufferAttribute} */ (sky.attributes.position), col = [], top = new T.Color(0x04030a), mid = new T.Color(0x120a2a), hor = new T.Color(0x3a1352);
+      for (let k = 0; k < pos.count; k++) {
+        const y = Math.max(0, pos.getY(k) / 190), c = y < 0.18 ? hor.clone().lerp(mid, y / 0.18) : mid.clone().lerp(top, Math.pow((y - 0.18) / 0.82, 0.6));
         col.push(c.r, c.g, c.b);
       }
       sky.setAttribute("color", new T.Float32BufferAttribute(col, 3));
@@ -624,7 +624,7 @@
     // Hex base, glowing core, chevrons pointing along the launch, a hazard rim and a rising ring.
     const padGeo = {
       base: C(1.25, 1.4, 0.18, 6).translate(0, 0.09, 0),
-      rim: C(1.12, 1.12, 0.2, 6, 1, true),
+      rim: C(1.12, 1.12, 0.2, 6),
       core: C(0.95, 0.95, 0.04, 24).translate(0, 0.2, 0),
       chev: (() => { const s = new T.Shape(); s.moveTo(-0.32, -0.12); s.lineTo(0, 0.16); s.lineTo(0.32, -0.12); s.lineTo(0.2, -0.12); s.lineTo(0, 0.05); s.lineTo(-0.2, -0.12); s.closePath();
         const list = [0, 0.38].map(dz => { const g = new T.ShapeGeometry(s); g.rotateX(-PI2); g.translate(0, 0.225, -dz); return g; }); return mergeTo(list); })(),

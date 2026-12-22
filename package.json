@@ -3,10 +3,13 @@
   "private": true,
   "scripts": {
     "test": "node --test",
+    "typecheck": "tsc",
     "serve": "python3 -m http.server 5188"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "pngjs": "^7.0.0"
+    "@types/three": "^0.149.0",
+    "pngjs": "^7.0.0",
+    "typescript": "^5.9.3"
   }
 }

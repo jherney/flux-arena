@@ -80,6 +80,15 @@ node --test
 
 The tests run the rules in Node, with no browser: armor, self-damage, spawn protection, the frag limit, rocket splash being blocked by walls, map size, reachability of every pickup and spawn point, the 3-bot count and pace of fights, each new weapon, bots using every weapon, and a seeded bot-only match.
 
+## Type checking
+
+```bash
+npm install          # once
+npm run typecheck
+```
+
+TypeScript checks the four script files (`sim.js`, `arena-runtime.js`, `vfx.js`, `art.js`) for mistakes such as wrong Three.js calls or arguments. It only reads them: the game stays plain JavaScript with no build step. The script inside `index.html` and the tests are not checked. Settings are in `tsconfig.json`.
+
 ## Visual QA
 
 Open `index.html?bot` and press START to watch an AI play as you: the player gets the same bot brain the opponents use (skill 0.85), and keyboard and mouse input is ignored. It combines with `?test`.
