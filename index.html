@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flux Arena</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M8 1 15 8 8 15 1 8z%27 fill=%27%2333ddff%27/%3E%3C/svg%3E">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif;color:#eef}
+  #view{display:block;position:fixed;inset:0}
+  .layer{position:fixed;inset:0;pointer-events:none;user-select:none}
+  .panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,4,16,.9);text-align:center;z-index:10;padding:16px;box-sizing:border-box}
+  .hidden{display:none!important}
+  h1{margin:0;font-size:clamp(36px,7vw,80px);letter-spacing:.08em;color:#3cf;text-shadow:0 0 18px #3cf,0 0 42px #a3f}
+  h2{margin:0;color:#3cf}
+  p{margin:0;color:#bcd;max-width:640px;line-height:1.5}
+  button{font:600 20px system-ui;padding:10px 34px;border:2px solid #a3f;background:#1a0f33;color:#fff;border-radius:8px;cursor:pointer}
+  button:hover,button:focus-visible{background:#2b1a55;outline:2px solid #3cf}
+  table{border-collapse:collapse;font-size:14px;color:#cde}
+  td{padding:2px 10px;text-align:left} td:first-child{color:#3cf;font-weight:600;text-align:right}
+  .settings{display:grid;grid-template-columns:auto auto;gap:6px 12px;align-items:center;font-size:14px}
+  .settings label{text-align:right;color:#9ab}
+  select,input{font:14px system-ui}
+  #xhair{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;background:
+    linear-gradient(#3cf,#3cf) center/2px 6px no-repeat, linear-gradient(#3cf,#3cf) center/6px 2px no-repeat;
+    border:1px solid rgba(60,200,255,.35);border-radius:50%}
+  #hitm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;
+    background:linear-gradient(45deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%)}
+  #hitm.kill{background:linear-gradient(45deg,transparent 44%,#f33 44%,#f33 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,#f33 44%,#f33 56%,transparent 56%)}
+  #flash{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(255,0,30,.55));opacity:0}
+  #dmgdir{position:absolute;left:50%;top:50%;width:160px;height:160px;margin:-80px 0 0 -80px;border-radius:50%;border-top:6px solid #f22;opacity:0}
+  #topbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;font:700 15px/1 system-ui;letter-spacing:.12em;text-transform:uppercase}
+  #topbar span{padding:9px 20px;background:linear-gradient(180deg,rgba(14,10,34,.82),rgba(8,6,20,.7));border-bottom:2px solid rgba(60,200,255,.5)}
+  #frags{clip-path:polygon(0 0,100% 0,100% 100%,14px 100%);color:#fd4}
+  #lead{clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);color:#d9c6ff}
+  #clock{color:#3cf;font-size:20px!important;padding:8px 26px!important;background:rgba(6,20,34,.9)!important;border-bottom-color:#3cf!important;text-shadow:0 0 10px #3cf}
+  #feed{position:absolute;top:58px;right:16px;text-align:right;font:600 13px/1.9 system-ui;letter-spacing:.04em}
+  #feed>*{display:block;width:fit-content;margin-left:auto;padding:0 10px;margin-bottom:3px;background:linear-gradient(90deg,transparent,rgba(8,6,20,.75) 25%);border-right:2px solid #ff5ab4}
+  #center{position:absolute;top:30%;left:0;right:0;text-align:center;font:800 26px system-ui;letter-spacing:.2em;color:#fff;text-shadow:0 0 14px #a3f,0 0 2px #000}
+  #vitals{position:absolute;left:22px;bottom:22px;width:300px;padding:12px 26px 12px 16px;background:linear-gradient(100deg,rgba(10,8,26,.85),rgba(10,8,26,.55));
+    clip-path:polygon(0 0,calc(100% - 22px) 0,100% 100%,0 100%);border-left:3px solid #5f8;display:grid;gap:8px}
+  .vit{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:10px}
+  .vit b{font:800 34px/1 system-ui;font-variant-numeric:tabular-nums}
+  .vit small{grid-column:2;font:700 10px system-ui;letter-spacing:.25em;color:#8a9ab8;margin-top:-4px}
+  .bar{height:8px;background:rgba(255,255,255,.08);clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+  .bar i{display:block;height:100%;width:0;transition:width .15s}
+  #hp{color:#5f8} #ar{color:#fd4} #hpbar{background:linear-gradient(90deg,#2c9,#7fa)} #arbar{background:linear-gradient(90deg,#c90,#fd4)}
+  #vitals.low{border-left-color:#f34} #vitals.low #hp{color:#f45;animation:pulse .5s infinite alternate}
+  @keyframes pulse{to{opacity:.45}}
+  #weapons{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:6px}
+  #weapons .slot{width:96px;padding:6px 10px 7px;background:rgba(8,6,20,.62);color:#7c88a0;font:700 11px system-ui;letter-spacing:.14em;text-transform:uppercase;
+    clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);border-bottom:2px solid rgba(255,255,255,.12)}
+  #weapons .slot em{font-style:normal;opacity:.6;margin-right:6px}
+  #weapons .slot b{display:block;font:800 15px system-ui;color:#c8d0e0;margin-top:2px}
+  #weapons .slot.on{width:150px;background:rgba(12,10,32,.88);color:var(--c);border-bottom-color:var(--c);box-shadow:inset 0 -14px 20px -14px var(--c)}
+  #weapons .slot.on b{font-size:34px;line-height:1;color:#fff;text-shadow:0 0 12px var(--c)}
+  #weapons .slot.empty b{color:#f45}
+  #dead{position:absolute;top:58%;left:0;right:0;text-align:center;font:600 20px system-ui}
+  #board{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(6,4,16,.88);padding:16px 22px;border:1px solid #3cf;border-radius:8px}
+  .score td,.score th{padding:3px 14px;text-align:left} .score th{color:#3cf} .score tr.me td{color:#fd4}
+</style>
+</head>
+<body>
+<div id="hud" class="layer hidden">
+  <div id="flash"></div><div id="dmgdir"></div>
+  <div id="xhair"></div><div id="hitm"></div>
+  <div id="topbar"><span id="frags"></span><span id="clock"></span><span id="lead"></span></div>
+  <div id="feed"></div>
+  <div id="center"></div>
+  <div id="dead" class="hidden"></div>
+  <div id="vitals"><div class="vit"><b id="hp">100</b><div class="bar"><i id="hpbar"></i></div><small>HEALTH</small></div><div class="vit"><b id="ar">0</b><div class="bar"><i id="arbar"></i></div><small>ARMOR</small></div></div>
+  <div id="weapons"></div>
+  <div id="board" class="hidden"></div>
+</div>
+
+<div id="menu" class="panel">
+  <h1>FLUX ARENA</h1>
+  <p>Free-for-all deathmatch against bots in the Helix Yard. First to <b>20 frags</b> wins, or the most frags when the 8-minute clock runs out.</p>
+  <table>
+    <tr><td>Mouse</td><td>Aim (click to capture the mouse)</td></tr>
+    <tr><td>W A S D</td><td>Move</td></tr>
+    <tr><td>Space</td><td>Jump. Hold it to bunny-hop and keep your speed</td></tr>
+    <tr><td>Shift</td><td>Dodge in the direction you are moving</td></tr>
+    <tr><td>Left click</td><td>Fire</td></tr>
+    <tr><td>1 2 3 / wheel / Q</td><td>Needler · Concussor · Lance / cycle / last weapon</td></tr>
+    <tr><td>Tab</td><td>Scoreboard</td></tr>
+    <tr><td>Esc</td><td>Pause</td></tr>
+  </table>
+  <p style="font-size:14px">Tips: strafe while turning in the air to gain speed. Fire the Concussor at your feet to rocket-jump. Lance headshots deal 1.4x damage. Glowing pads launch you to the upper decks.</p>
+  <div class="settings">
+    <label for="diff">Bot skill</label><select id="diff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option></select>
+    <label for="nbots">Bots</label><select id="nbots"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select>
+    <label for="sens">Mouse sensitivity</label><input id="sens" type="range" min="0.3" max="3" step="0.05">
+    <label for="fov">Field of view</label><input id="fov" type="range" min="80" max="120" step="1">
+  </div>
+  <button id="startBtn">FIGHT</button>
+  <p id="menuMsg"></p>
+</div>
+<div id="pause" class="panel hidden">
+  <h2>PAUSED</h2><p>Click Resume to capture the mouse again.</p>
+  <button id="resumeBtn">RESUME</button><button id="quitBtn">QUIT TO MENU</button>
+</div>
+<div id="over" class="panel hidden">
+  <h1 id="result"></h1><div id="final"></div>
+  <button id="againBtn">PLAY AGAIN</button><button id="menuBtn">MENU</button>
+</div>
+
+<script src="three.min.js"></script>
+<script src="sim.js"></script>
+<script src="arena-runtime.js"></script>
+<script src="vfx.js"></script>
+<script src="art.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+if (typeof THREE === "undefined" || typeof createMatch === "undefined" || typeof ArenaRuntime === "undefined" || typeof VFXLibrary === "undefined" || typeof FluxArt === "undefined") {
+  $("menuMsg").textContent = "A game file is missing. Keep three.min.js, sim.js, arena-runtime.js, vfx.js and art.js next to index.html, then reload.";
+  $("startBtn").disabled = true;
+  throw new Error("game files missing");
+}
+// The simulation (sim.js) owns the rules; this page draws, plays sound, shows the HUD and reads input.
+const SETTINGS = Object.assign({ sens: 1, fov: 100, diff: 1, bots: 5 }, JSON.parse(localStorage.getItem("fluxArenaSettings") || "{}"));
+const saveSettings = () => localStorage.setItem("fluxArenaSettings", JSON.stringify(SETTINGS));
+const rand = (a, b) => a + Math.random() * (b - a);
+const ARENA = createArena(helixYard());
+let VFX = null;
+
+// ================= Rendering =================
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+renderer.domElement.id = "view";
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.info.autoReset = false;
+// Render resolution drops automatically when frames run slow (arena-runtime.js).
+const resGov = ArenaRuntime.createResolutionGovernor({ steps: [1, 0.8, 0.65, 0.5], slowMs: 22, fastMs: 15,
+  apply: () => { applyRes(); renderer.setSize(innerWidth, innerHeight); if (VFX) VFX.resize(); } });
+const applyRes = () => renderer.setPixelRatio(Math.min(devicePixelRatio, 1) * resGov.scale);
+applyRes();
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(80, 1, 0.05, 200);
+camera.rotation.order = "YXZ"; scene.add(camera);
+VFX = VFXLibrary.create({ renderer, scene, camera, gravity: CFG.gravity, ray: ARENA.ray });
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) VFX.setReducedMotion(true);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = 2 * Math.atan(Math.tan(SETTINGS.fov * Math.PI / 360) / camera.aspect) * 180 / Math.PI;   // fov setting is horizontal
+  camera.updateProjectionMatrix();
+  if (VFX) VFX.resize();
+}
+addEventListener("resize", resize);
+
+// Everything the player sees except effects and HUD: world, lighting, bots, weapons, pickups, pads (art.js).
+const ART = FluxArt.build({ renderer, scene, camera, arena: ARENA, weapons: WEAPONS });
+const { pads: padMeshes, pickups: pickMeshes, viewModels, makeBot: makeBotMesh } = ART;
+
+// ================= Sound (synthesised with Web Audio) =================
+let AC = null, noiseBuf = null;
+function audio() {
+  if (!AC) {
+    try { AC = new AudioContext(); } catch (e) { return null; }
+    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return AC;
+}
+function tone(type, f0, f1, len, vol) {
+  const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+}
+function noise(len, vol, freq) {
+  const ac = audio(); if (!ac) return;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
+  s.buffer = noiseBuf; f.type = "lowpass"; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  s.connect(f).connect(g).connect(ac.destination); s.start(t); s.stop(t + len);
+}
+function sfx(kind, pos) {
+  let v = 1;
+  if (pos && player) v = 1 / (1 + 0.09 * Math.hypot(pos[0] - player.p[0], pos[1] - player.p[1], pos[2] - player.p[2]));
+  if (v < 0.06) return;
+  switch (kind) {
+    case "needle": tone("square", 1100, 600, 0.05, 0.05 * v); break;
+    case "rocket": noise(0.25, 0.25 * v, 900); tone("sawtooth", 220, 90, 0.2, 0.06 * v); break;
+    case "lance": tone("sawtooth", 1800, 160, 0.35, 0.12 * v); noise(0.15, 0.1 * v, 4000); break;
+    case "boom": noise(0.6, 0.6 * v, 500); tone("sine", 90, 40, 0.5, 0.3 * v); break;
+    case "hit": tone("sine", 1500, 1300, 0.05, 0.12); break;
+    case "jump": tone("sine", 260, 420, 0.09, 0.06 * v); break;
+    case "pad": tone("sine", 180, 900, 0.35, 0.15 * v); break;
+    case "pickup": tone("triangle", 660, 660, 0.08, 0.15); setTimeout(() => tone("triangle", 990, 990, 0.12, 0.15), 70); break;
+    case "hurt": tone("square", 160, 90, 0.12, 0.1); break;
+    case "frag": tone("triangle", 520, 520, 0.12, 0.15); setTimeout(() => tone("triangle", 780, 780, 0.2, 0.15), 100); break;
+    case "die": tone("sawtooth", 300, 40, 0.6, 0.15); break;
+  }
+}
+
+// ================= Match glue: the simulation emits events, the page shows them =================
+let match = null, player = null, state = "menu", paused = false;
+let hurtFlash = 0, dmgAngle = 0, dmgT = 0, hitT = 0, hitKill = false, recoil = 0, killer = null, msgT = 0;
+const botMeshes = new Map();
+let playerWasDead = false;
+const hex = f => "#" + (f.color || 0xffffff).toString(16).padStart(6, "0");
+function onMatchEvent(type, e) {
+  switch (type) {
+    case "jump": VFX.jumpFx(e.fighter); sfx("jump", e.fighter.p); break;
+    case "pad": VFX.padFx(e.fighter); sfx("pad", e.fighter.p); break;
+    case "shot": {
+      const f = e.shooter, w = WEAPONS[e.weapon];
+      if (f === player) recoil = 1;
+      VFX.shotFx(e);
+      if (e.rocket) { sfx("rocket", f.p); break; }
+      sfx(e.weapon === 2 ? "lance" : "needle", f.p);
+      break;
+    }
+    case "damage": {
+      VFX.damageFx(e);
+      const t = e.target;
+      if (t === player) {
+        hurtFlash = 0.35; sfx("hurt");
+        if (e.fromPos && e.attacker !== t) { dmgAngle = Math.atan2(-(e.fromPos[0] - t.p[0]), -(e.fromPos[2] - t.p[2])) - t.yaw; dmgT = 0.8; }
+      }
+      if (!e.fatal && e.attacker === player && t !== player) { hitT = 0.12; hitKill = false; sfx("hit"); }
+      break;
+    }
+    case "frag": {
+      const t = e.target, a = e.attacker, c = t.color || 0x66ccff;
+      VFX.fragBurst(t.p, c); sfx("die", t.p);
+      if (a) feed(`<span style="color:${hex(a)}">${a.name}</span> [${e.weapon}] <span style="color:${hex(t)}">${t.name}</span>`);
+      else feed(`<span style="color:${hex(t)}">${t.name}</span> self-destructed`);
+      if (a === player) { hitT = 0.25; hitKill = true; sfx("frag"); message(`You fragged ${t.name}`, 1.6); }
+      if (t === player) killer = a ? a.name : null;
+      break;
+    }
+    case "explode": VFX.explosion(e.p, e.weapon.splash); sfx("boom", e.p); break;
+    case "pickup": VFX.pickupFx(e.fighter, e.pickup); if (e.fighter === player) { sfx("pickup"); if (e.pickup.kind === "mega") message("OVERCHARGE!", 1.2); } break;
+    case "end": showResults(e.ranked); break;
+  }
+}
+function clearMatchMeshes() {
+  for (const m of botMeshes.values()) { scene.remove(m); scene.remove(m.userData.shadow); }
+  botMeshes.clear();
+  VFX.clear();
+}
+function startMatch() {
+  clearMatchMeshes();
+  const bots = BOT_ROSTER.slice(0, SETTINGS.bots).map(([name, color]) =>
+    ({ name, color, skill: clamp(SKILL[SETTINGS.diff] + rand(-0.08, 0.08), 0.1, 0.95) }));
+  playerWasDead = false;
+  match = createMatch({ arena: ARENA, player: { name: "You", color: 0x66ccff }, bots, emit: onMatchEvent });
+  player = match.player;
+  for (const f of match.fighters) if (f !== player) botMeshes.set(f, makeBotMesh(f.color));
+  state = "play"; paused = false; killer = null;
+  $("feed").innerHTML = ""; message("FIGHT!", 1.2);
+  ["menu", "over", "pause"].forEach(id => $(id).classList.add("hidden"));
+  $("hud").classList.remove("hidden");
+  lockMouse();
+}
+function showResults(ranked) {
+  state = "over";
+  const place = ranked.indexOf(player) + 1;
+  $("result").textContent = ranked[0] === player ? "YOU WIN" : `${ranked[0].name.toUpperCase()} WINS`;
+  $("final").innerHTML = `<p>You placed #${place} of ${ranked.length}.</p>` + scoreTable(ranked);
+  $("hud").classList.add("hidden"); $("over").classList.remove("hidden");
+  document.exitPointerLock?.();
+}
+function scoreTable(list) {
+  return `<table class="score"><tr><th>Player</th><th>Frags</th><th>Deaths</th></tr>` +
+    list.map(f => `<tr class="${f === player ? "me" : ""}"><td style="color:${hex(f)}">${f.name}</td><td>${f.frags}</td><td>${f.deaths}</td></tr>`).join("") + "</table>";
+}
+function feed(html) {
+  const d = document.createElement("div"); d.innerHTML = html; $("feed").appendChild(d);
+  setTimeout(() => d.remove(), 5000);
+  while ($("feed").children.length > 5) $("feed").firstChild.remove();
+}
+function message(text, t) { $("center").textContent = text; msgT = t; }
+// Keyboard and mouse fill the player's intent; the match does the rest.
+function tick(dt) {
+  const I = player.in;
+  I.f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0); I.s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  I.jump = !!keys.Space; I.fire = !!mouseDown;
+  match.step(dt);
+}
+// Keep meshes in step with the simulation's fighters, rockets and pickups.
+function syncWorld(dt, t) {
+  for (const [f, m] of botMeshes) {
+    const sh = m.userData.shadow;
+    m.visible = sh.visible = f.alive;
+    if (!f.alive) { m.userData.wasDead = true; VFX.shield(f, false, t); continue; }
+    m.position.set(f.p[0], f.p[1], f.p[2]); m.rotation.y = f.yaw; ART.poseBot(m, f, dt);
+    // Contact shadow on whatever is below; it shrinks and fades as the bot rises.
+    const drop = ARENA.ray([f.p[0], f.p[1] + 0.05, f.p[2]], [0, -1, 0], 12), k = Math.max(0, 1 - drop / 6);
+    sh.visible = k > 0; sh.position.set(f.p[0], f.p[1] + 0.05 - drop + 0.015, f.p[2]); sh.scale.setScalar(1.3 * (0.5 + 0.5 * k));
+    m.userData.mat.emissiveIntensity = f.protect > 0 ? 0.8 : 0.06;
+    VFX.shield(f, f.protect > 0, t);
+    if (m.userData.wasDead) { m.userData.wasDead = false; VFX.respawnFx(f); }
+  }
+  if (!player.alive) playerWasDead = true;
+  else if (playerWasDead) { playerWasDead = false; VFX.respawnFx(player); }
+  VFX.syncRockets(match.rockets, dt);
+  match.pickups.forEach((k, i) => {
+    const m = pickMeshes[i]; m.visible = k.t <= 0;
+    if (m.visible) { m.position.set(k.p[0], k.p[1] + 0.6 + Math.sin(t * 2 + k.p[0]) * 0.12, k.p[2]); m.rotation.y = t * 1.5; }
+  });
+}
+
+// ================= Input =================
+const keys = {};
+let mouseDown = false;
+const canvas = renderer.domElement;
+function lockMouse() { try { canvas.requestPointerLock?.(); } catch (e) { /* not available */ } }
+addEventListener("keydown", e => {
+  if (e.code === "Tab") { e.preventDefault(); if (state === "play") $("board").classList.remove("hidden"); return; }
+  if (state !== "play" || paused) return;
+  if (["Space", "ShiftLeft", "ShiftRight"].includes(e.code)) e.preventDefault();
+  if (!e.repeat && (e.code === "ShiftLeft" || e.code === "ShiftRight")) player.in.dodge = true;
+  if (e.code === "Digit1") match.selectWeapon(player, 0);
+  if (e.code === "Digit2") match.selectWeapon(player, 1);
+  if (e.code === "Digit3") match.selectWeapon(player, 2);
+  if (e.code === "KeyQ") match.selectWeapon(player, player.lastWeapon);
+  if (e.code === "Escape") pauseGame();
+  keys[e.code] = true;
+});
+addEventListener("keyup", e => { keys[e.code] = false; if (e.code === "Tab") $("board").classList.add("hidden"); });
+canvas.addEventListener("mousedown", e => { if (state !== "play") return; if (document.pointerLockElement !== canvas) lockMouse(); if (e.button === 0) mouseDown = true; });
+addEventListener("mouseup", e => { if (e.button === 0) mouseDown = false; });
+addEventListener("wheel", e => {
+  if (state !== "play" || !player.alive) return;
+  const dir = e.deltaY > 0 ? 1 : -1;
+  for (let k = 1; k <= 3; k++) { const i = (player.weapon + dir * k + 3) % 3; if (player.ammo[i] > 0) { match.selectWeapon(player, i); break; } }
+}, { passive: true });
+addEventListener("mousemove", e => {
+  if (state !== "play" || paused || document.pointerLockElement !== canvas || !player.alive) return;
+  const s = 0.0022 * SETTINGS.sens;
+  player.yaw -= e.movementX * s; player.pitch = clamp(player.pitch - e.movementY * s, -1.5, 1.5);
+});
+let wasLocked = false;
+document.addEventListener("pointerlockchange", () => {
+  const locked = document.pointerLockElement === canvas;
+  if (wasLocked && !locked && state === "play") pauseGame();   // browsers use Esc to release the mouse
+  wasLocked = locked;
+});
+function releaseInputs() { for (const k in keys) keys[k] = false; mouseDown = false; if (player) player.in.dodge = false; }
+function pauseGame() { if (state !== "play") return; paused = true; releaseInputs(); $("pause").classList.remove("hidden"); }
+function resumeGame() { paused = false; $("pause").classList.add("hidden"); lockMouse(); last = performance.now(); }
+ArenaRuntime.onFocusLost(() => { releaseInputs(); if (state === "play") pauseGame(); });
+
+// Menu wiring.
+$("diff").value = SETTINGS.diff; $("nbots").value = SETTINGS.bots; $("sens").value = SETTINGS.sens; $("fov").value = SETTINGS.fov;
+$("diff").onchange = e => { SETTINGS.diff = +e.target.value; saveSettings(); };
+$("nbots").onchange = e => { SETTINGS.bots = +e.target.value; saveSettings(); };
+$("sens").oninput = e => { SETTINGS.sens = +e.target.value; saveSettings(); };
+$("fov").oninput = e => { SETTINGS.fov = +e.target.value; saveSettings(); resize(); };
+$("startBtn").onclick = () => { audio(); startMatch(); };
+$("againBtn").onclick = startMatch;
+$("resumeBtn").onclick = resumeGame;
+const toMenu = () => { state = "menu"; ["pause", "over", "hud"].forEach(id => $(id).classList.add("hidden")); $("menu").classList.remove("hidden"); document.exitPointerLock?.(); };
+$("quitBtn").onclick = toMenu; $("menuBtn").onclick = toMenu;
+
+// ================= Frame =================
+const hudCache = {};
+function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
+function setHtml(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).innerHTML = v; } }
+function setStyle(id, prop, v) { const k = id + "." + prop; if (hudCache[k] !== v) { hudCache[k] = v; $(id).style[prop] = v; } }
+function updateHud() {
+  const p = player;
+  setText("hp", String(Math.ceil(p.hp))); setText("ar", String(Math.floor(p.armor)));
+  setStyle("hpbar", "width", Math.min(100, p.hp) + "%"); setStyle("arbar", "width", Math.min(100, p.armor) + "%");
+  const low = p.alive && p.hp < 30; if ($("vitals").classList.contains("low") !== low) $("vitals").classList.toggle("low", low);
+  setHtml("weapons", WEAPONS.map((w, i) =>
+    `<div class="slot ${i === p.weapon ? "on" : ""} ${p.ammo[i] > 0 ? "" : "empty"}" style="--c:${w.css}"><em>${i + 1}</em>${w.name}<b>${p.ammo[i]}</b></div>`).join(""));
+  const ranked = [...match.fighters].sort((a, b) => b.frags - a.frags), leader = ranked[0] === p ? ranked[1] : ranked[0];
+  setText("frags", `Frags ${p.frags} / ${CFG.fragLimit}`);
+  setText("lead", ranked[0] === p ? `Leading +${p.frags - (leader ? leader.frags : 0)}` : `${leader.name} ${leader.frags}`);
+  const s = Math.ceil(match.time); setText("clock", `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
+  if (!$("board").classList.contains("hidden")) setHtml("board", scoreTable(ranked));
+  $("dead").classList.toggle("hidden", p.alive);
+  if (!p.alive) setText("dead", `${killer ? "Fragged by " + killer : "You died"} · respawning in ${Math.max(0, p.respawnT).toFixed(1)}s`);
+  setStyle("flash", "opacity", Math.max(0, hurtFlash * 2.2, p.alive && p.hp < 30 ? 0.35 : 0).toFixed(2));
+  setStyle("dmgdir", "opacity", Math.max(0, dmgT).toFixed(2)); if (dmgT > 0) setStyle("dmgdir", "transform", `rotate(${(-dmgAngle).toFixed(2)}rad)`);
+  setStyle("hitm", "opacity", hitT > 0 ? "1" : "0"); if ($("hitm").className !== (hitKill ? "kill" : "")) $("hitm").className = hitKill ? "kill" : "";
+  setStyle("center", "opacity", (msgT > 0 ? Math.min(1, msgT * 2) : 0).toFixed(2));
+}
+let last = performance.now(), acc = 0, bob = 0, testFrozen = false, frozenFrames = 0;
+const TEST = new URLSearchParams(location.search).has("test");
+const STEP = 1 / 120;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (testFrozen && frozenFrames >= 2) return;   // screenshot hold: keep the last frame and its renderer.info counts
+  renderer.info.reset(); ART.markShadows();   // info counts every pass of the frame (autoReset is off)
+  if (TEST && state === "menu") return;    // test mode: no menu backdrop, keeps software-rendered captures responsive
+  if (state !== "play" || paused) { if (state !== "menu" && player) VFX.render(); else idleCamera(now); return; }
+  if (testFrozen) { if (frozenFrames++ < 2) VFX.render(); return; }   // screenshot hook: simulation stopped; the last frame stays on screen
+  resGov.sample(dt * 1000);
+  advance(dt, now / 1000);
+  VFX.render();
+}
+// One rendered frame of play: fixed-step simulation, then camera, meshes, effects and HUD.
+function advance(dt, t) {
+  acc += dt;
+  while (acc >= STEP && state === "play") { tick(STEP); acc -= STEP; }
+  if (state !== "play") return;
+  hurtFlash -= dt; dmgT -= dt; hitT -= dt; msgT -= dt; recoil = Math.max(0, recoil - dt * 8);
+  // Camera follows the player; a little view bob while running on the ground.
+  const sp = Math.hypot(player.v[0], player.v[2]);
+  if (player.ground && sp > 1) bob += dt * sp * 1.4;
+  const by = player.alive ? Math.sin(bob) * 0.03 * Math.min(1, sp / 9) : -1.2;
+  camera.position.set(player.p[0], player.p[1] + CFG.eye + by, player.p[2]);
+  camera.rotation.set(player.pitch, player.yaw, player.alive ? 0 : 0.4);
+  viewModels.forEach((m, i) => { m.visible = player.alive && i === player.weapon; m.position.z = -0.45 + recoil * 0.06; m.position.y = -0.2 + by * 0.5; });
+  syncWorld(dt, t);
+  ART.update(t);
+  VFX.update(dt, t);
+  VFX.applyShake(camera);
+  updateHud();
+}
+function idleCamera(now) {                 // slow fly-around behind the menu
+  const t = now / 9000;
+  camera.position.set(Math.sin(t) * 24, 13, Math.cos(t) * 24); camera.lookAt(0, 3, 0);
+  VFX.render();
+}
+
+// ================= Test hooks (only with ?test in the URL) =================
+// Used by the canvas inspector: seed the simulation, jump to a named mid-match state, freeze for a screenshot.
+if (TEST) {
+  let seedVal = 1;
+  const seeded = () => { let s = seedVal >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const aimAtNearestBot = () => {
+    let best = null, bd = 1e9;
+    for (const f of match.fighters) if (f !== player && f.alive) { const d = Math.hypot(f.p[0] - player.p[0], f.p[2] - player.p[2]); if (d < bd) { bd = d; best = f; } }
+    if (!best) return;
+    const dx = best.p[0] - player.p[0], dy = best.p[1] + 1.2 - (player.p[1] + CFG.eye), dz = best.p[2] - player.p[2];
+    player.yaw = Math.atan2(-dx, -dz); player.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+  };
+  const STATES = {
+    // Mid-match: bots have been fighting for a while, the player looks at the nearest bot.
+    "active-play": { seconds: 9, setup() { aimAtNearestBot(); } },
+    // From the north deck, looking down over the yard toward the central tower.
+    "overview": { seconds: 6, setup() { player.p = [-6, 6, -28]; player.v = [0, 0, 0]; player.yaw = Math.PI - 0.35; player.pitch = -0.32; } },
+  };
+  window.__THREE_GAME_TEST_HOOKS__ = {
+    seed(n) { seedVal = n; Math.random = seeded(); return { seed: n }; },
+    async setState(name) {
+      const st = STATES[name]; if (!st) throw new Error("unknown state " + name);
+      testFrozen = false; Math.random = seeded();
+      startMatch();
+      const dt = 1 / 60; let t = 0;
+      for (let i = 0; i < st.seconds * 60; i++) { t += dt; advance(dt, t); if (!player.alive) player.respawnT = Math.min(player.respawnT, 0.05); }
+      st.setup(); advance(dt, t + dt);
+      return { state: name };
+    },
+    setPausedForScreenshot(p) { testFrozen = !!p; frozenFrames = 0; return { paused: testFrozen }; },
+  };
+  window.__THREE_GAME_DIAGNOSTICS__ = { get render() { return renderer.info.render; }, get memory() { return renderer.info.memory; } };
+}
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

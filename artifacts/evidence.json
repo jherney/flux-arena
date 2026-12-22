@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "runId": "pass-6",
+  "captures": [
+    { "mode": "desktop", "state": "active-play", "report": "artifacts/pass-6/desktop-active-play.json" },
+    { "mode": "desktop", "state": "overview", "report": "artifacts/pass-6/desktop-overview.json" }
+  ]
+}

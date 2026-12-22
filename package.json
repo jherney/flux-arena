@@ -1,0 +1,12 @@
+{
+  "name": "flux-arena",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "serve": "python3 -m http.server 5188"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "pngjs": "^7.0.0"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "url": "http://127.0.0.1:5188/?test",
+  "mode": "desktop",
+  "state": "overview",
+  "requestedState": "overview",
+  "appliedState": "overview",
+  "runId": "pass-4",
+  "seed": 42,
+  "screenshotPath": "artifacts/pass-4/desktop-overview.png",
+  "gpu": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "vendor": "Google Inc. (Google)",
+    "softwareRendered": true
+  },
+  "result": {
+    "ok": true,
+    "reason": "nonblank",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 720
+    },
+    "drawingBuffer": {
+      "width": 1280,
+      "height": 720
+    },
+    "alphaPixels": 4096,
+    "variance": 249,
+    "colorBuckets": 310,
+    "metrics": {
+      "colorBuckets": 461,
+      "colorEntropyBits": 5.8,
+      "edgeDensity": 0.435,
+      "luminance": {
+        "mean": 57.7,
+        "p5": 12.1,
+        "p95": 180.1,
+        "contrast": 167.9
+      },
+      "dominantColorShare": 0.161,
+      "nonBackgroundShare": 0.839
+    },
+    "renderBudget": null,
+    "diagnostics": {
+      "render": {
+        "frame": 12,
+        "calls": 0,
+        "triangles": 0,
+        "points": 0,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 72,
+        "textures": 34
+      }
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0
+}
