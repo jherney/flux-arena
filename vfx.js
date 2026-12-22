@@ -350,6 +350,14 @@
       u.uBloom.value = 1.0 + post.bloomPulse * 1.4;
       blit(compMat, null);
     }
+    // Draw one frame with every pooled effect showing, so their shaders compile at load instead of
+    // stalling play when each effect first appears. Call before the first real frame, which draws over it.
+    function warmUp() {
+      const hidden = [];
+      root.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+      render();
+      for (const o of hidden) o.visible = false;
+    }
     // ================= Shared geometry =================
     function polarRingGeo() {
       const A = 56, R = 6, pos = [], uv = [], nor = [], idx = [];
@@ -1306,7 +1314,7 @@
     resize();
 
     return {
-      root, resize, render, update, clear, applyShake,
+      root, resize, render, warmUp, update, clear, applyShake,
       shotFx, damageFx, explosion, fragBurst, jumpFx, padFx, pickupFx, respawnFx, shield, syncRockets,
       setReducedMotion(v) { post.reducedMotion = !!v; if (post.reducedMotion) post.impact = 0; },
       seed(n) { const r = makeRng(n); for (let i = 0; i < 8; i++) rand(); },

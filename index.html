@@ -398,7 +398,7 @@ document.querySelectorAll("[data-setting]").forEach(i => i.addEventListener("inp
 showSetting("sens"); showSetting("fov");
 $("diff").onchange = e => { SETTINGS.diff = +e.target.value; saveSettings(); };
 $("nbots").onchange = e => { SETTINGS.bots = +e.target.value; saveSettings(); };
-$("startBtn").onclick = () => { audio(); startMatch(); };
+$("startBtn").onclick = () => { audio()?.resume(); startMatch(); };   // browsers only start sound on a click
 $("againBtn").onclick = startMatch;
 $("resumeBtn").onclick = resumeGame;
 const toMenu = () => { state = "menu"; ["pause", "over", "hud"].forEach(id => $(id).classList.add("hidden")); $("menu").classList.remove("hidden"); document.exitPointerLock?.(); };
@@ -506,6 +506,8 @@ if (TEST) {
   window.__THREE_GAME_DIAGNOSTICS__ = { get render() { return renderer.info.render; }, get memory() { return renderer.info.memory; } };
 }
 resize();
+// Slow one-time setup happens here, behind the menu, so FIGHT starts without a stall.
+VFX.warmUp(); audio();
 requestAnimationFrame(frame);
 </script>
 </body>
