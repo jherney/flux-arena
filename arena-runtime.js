@@ -16,9 +16,9 @@ function onFocusLost(onLost) {
 // resolution would not fix) cannot drop the scale: a window slower than slowMs drops one step;
 // fastWindows windows in a row faster than fastMs raise one step. On a vsynced display frames
 // never beat the refresh interval, so fastMs must sit above it (16.7 ms at 60 Hz).
-// apply(scale) is called whenever the scale changes.
-function createResolutionGovernor({ steps, slowMs, fastMs, fastWindows = 3, apply }) {
-  let i = 0, total = 0, fastRun = 0;
+// apply(scale) is called whenever the scale changes. start is the scale to begin at (one of steps; default the first).
+function createResolutionGovernor({ steps, slowMs, fastMs, fastWindows = 3, start, apply }) {
+  let i = Math.max(0, steps.indexOf(start)), total = 0, fastRun = 0;
   const window = [];
   return {
     get scale() { return steps[i]; },

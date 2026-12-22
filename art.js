@@ -636,10 +636,17 @@
       const chev = new T.Mesh(padGeo.chev, M.neonCyan); chev.rotation.y = Math.atan2(-p.v[0], -p.v[2]);
       const ring = new T.Mesh(padGeo.ring, new T.MeshBasicMaterial({ color: new T.Color(0x66eeff).multiplyScalar(2), transparent: true, depthWrite: false }));
       g.add(base, rimM, core, chev, ring); g.userData.ring = ring;
-      const light = new T.PointLight(0x33ddff, 2.2, 7, 2); light.position.y = 0.8; g.add(light);
       g.position.set(p.x, 0, p.z); scene.add(g);
       return g;
     });
+    // Light the pads throw on the floor, painted on: a real light each would cost every lit pixel in the arena.
+    {
+      const c = canvas(128), g = c.getContext("2d"), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      r.addColorStop(0, "rgba(51,221,255,0.55)"); r.addColorStop(0.4, "rgba(51,221,255,0.22)"); r.addColorStop(1, "rgba(51,221,255,0)");
+      g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+      const mat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+      addMesh(mergeTo(arena.pads.map(p => part(new T.PlaneGeometry(7, 7), p.x, 0.03, p.z, -PI2))), mat, { cast: false, receive: false });
+    }
 
     // ================= Bots =================
     // Armoured strider with jointed legs (procedural walk), an aiming torso, helmet with visor and
@@ -813,8 +820,9 @@
       padCore.emissiveIntensity = 0.75 + 0.35 * Math.sin(t * 4);
       for (const g of pads) { const r = g.userData.ring, ph = (t * 1.2) % 1; r.position.y = 0.25 + ph * 1.6; r.material.opacity = 1 - ph; r.scale.setScalar(1 - ph * 0.25); }
     }
-    // The shadow map is rendered once per frame (vfx.js draws the scene twice).
-    function markShadows() { renderer.shadowMap.needsUpdate = true; }
+    // Call once per frame. The shadow map is redrawn every second frame, and only once in it (vfx.js draws the scene twice).
+    let shadowFrame = 0;
+    function markShadows() { if (shadowFrame++ % 2 === 0) renderer.shadowMap.needsUpdate = true; }
 
     return { pads, pickups, viewModels, makeBot, poseBot, update, markShadows, materials: M };
   }

@@ -156,6 +156,7 @@ if (typeof THREE === "undefined" || typeof createMatch === "undefined" || typeof
   throw new Error("game files missing");
 }
 // The simulation (sim.js) owns the rules; this page draws, plays sound, shows the HUD and reads input.
+const TEST = new URLSearchParams(location.search).has("test");
 const SETTINGS = Object.assign({ sens: 1, fov: 100, diff: 1, bots: 5 }, JSON.parse(localStorage.getItem("fluxArenaSettings") || "{}"));
 const saveSettings = () => localStorage.setItem("fluxArenaSettings", JSON.stringify(SETTINGS));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -169,7 +170,8 @@ renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.info.autoReset = false;
 // Render resolution drops automatically when frames run slow (arena-runtime.js).
 const resGov = ArenaRuntime.createResolutionGovernor({ steps: [1, 0.8, 0.65, 0.5], slowMs: 22, fastMs: 18,
-  apply: () => { applyRes(); renderer.setSize(innerWidth, innerHeight); if (VFX) VFX.resize(); } });
+  start: TEST ? 1 : SETTINGS.res,   // the scale this machine last settled on; captures always start sharp
+  apply: scale => { SETTINGS.res = scale; saveSettings(); applyRes(); renderer.setSize(innerWidth, innerHeight); if (VFX) VFX.resize(); } });
 const applyRes = () => renderer.setPixelRatio(Math.min(devicePixelRatio, 1) * resGov.scale);
 applyRes();
 document.body.prepend(renderer.domElement);
@@ -431,7 +433,6 @@ function updateHud() {
   setStyle("center", "opacity", (msgT > 0 ? Math.min(1, msgT * 2) : 0).toFixed(2));
 }
 let last = performance.now(), acc = 0, bob = 0, testFrozen = false, frozenFrames = 0;
-const TEST = new URLSearchParams(location.search).has("test");
 const AUTOPLAY = new URLSearchParams(location.search).has("bot");   // ?bot: an AI plays as you; watch from the menu's START
 const STEP = 1 / 120;
 function frame(now) {
